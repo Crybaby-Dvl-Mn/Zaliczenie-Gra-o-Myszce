@@ -1,4 +1,4 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 public class EnemyAttack : MonoBehaviour
 {
@@ -7,11 +7,12 @@ public class EnemyAttack : MonoBehaviour
     public float attackDamage = 25f;
     public float attackCooldown = 1.5f;
 
-    [Header("Og³uszenie po ataku")]
-    public float attackStunDuration = 10f;
+    [Header("Ogluszenie po ataku")]
+    [Tooltip("Czas trwania ogluszenia przeciwnika po udanym ataku (w sekundach)")]
+    public float attackStunDuration = 2.5f;
 
     [Header("Blokada ataku podczas animacji gracza")]
-    [Tooltip("Czy nie atakowaæ, gdy gracz jest w animacji (np. wspinaczka)")]
+    [Tooltip("Czy nie atakowac, gdy gracz jest w animacji (np. wspinaczka)")]
     public bool blockAttackDuringPlayerAnim = true;
 
     public bool IsStunned { get; private set; }

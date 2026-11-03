@@ -1,4 +1,4 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 public class CameraRig : MonoBehaviour
 {
@@ -8,19 +8,19 @@ public class CameraRig : MonoBehaviour
     public Renderer[] fadeRenderers;
     public Camera cam;
 
-    [Header("Parametry TPS (chód)")]
+    [Header("Parametry TPS (chod)")]
     public float tpsDistance = 4f;
     public float tpsHeight = 1.5f;
     public float mouseSensitivity = 3f;
 
-    [Header("Unikanie œcian (TPS)")]
-    [Tooltip("Warstwy, które blokuj¹ kamerê (œciany, obiekty)")]
+    [Header("Unikanie scian (TPS)")]
+    [Tooltip("Warstwy, ktore blokuja kamere (sciany, obiekty)")]
     public LayerMask collisionMask = ~0;
-    [Tooltip("Promieñ SphereCast – im wiêkszy, tym wczeœniej kamera siê przybli¿a")]
+    [Tooltip("Promien SphereCast - im wiekszy, tym wczesniej kamera sie przybliza")]
     public float cameraCollisionRadius = 0.2f;
-    [Tooltip("Minimalna odleg³oœæ kamery od gracza, gdy jest œciana")]
+    [Tooltip("Minimalna odleglosc kamery od gracza, gdy jest sciana")]
     public float minCameraDistance = 0.5f;
-    [Tooltip("Margines od œciany – kamera zatrzyma siê trochê przed ni¹")]
+    [Tooltip("Margines od sciany - kamera zatrzyma sie troche przed nia")]
     public float collisionMargin = 0.1f;
 
     [Header("FOV")]
@@ -28,13 +28,20 @@ public class CameraRig : MonoBehaviour
     public float fovFPS = 40f;
     public float fovLerpSpeed = 5f;
 
-    [Header("Przejœcie TPS -> FPS")]
+    [Header("Przejscie TPS -> FPS")]
     public float transitionSpeed = 5f;
     public float transitionDelay = 0.5f;
-    public AnimationCurve fadeCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
     public float anchorArriveThreshold = 0.1f;
 
-    [Header("Anchor FPS – relatywny do wysokoœci collidera")]
+    [Header("Zanikanie gracza (Warcraft-Style Transparency)")]
+    [Tooltip("Dystans od gracza, ponizej ktorego postac zaczyna robic sie przezroczysta")]
+    public float fadeStartDistance = 1.3f;
+    [Tooltip("Dystans od gracza, ponizej ktorego postac jest calkowicie niewidoczna")]
+    public float fadeEndDistance = 0.35f;
+    [Tooltip("Krzywa zanikania przezroczystosci (0 = niewidoczny, 1 = w pelni widoczny)")]
+    public AnimationCurve fadeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+    [Header("Anchor FPS - relatywny do wysokosci collidera")]
     public float anchorHeightRatio = 0.8f;
     public float anchorHeightOffset = 0f;
 
@@ -74,8 +81,11 @@ public class CameraRig : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        playerController = player.GetComponent<PlayerController>();
-        characterController = player.GetComponent<CharacterController>();
+        if (player != null)
+        {
+            playerController = player.GetComponent<PlayerController>();
+            characterController = player.GetComponent<CharacterController>();
+        }
 
         if (cam == null)
             cam = GetComponent<Camera>();
@@ -85,14 +95,34 @@ public class CameraRig : MonoBehaviour
         if (cam != null)
             cam.fieldOfView = fovTPS;
 
-        if (fadeRenderers == null || fadeRenderers.Length == 0)
+        bool needsRenderers = fadeRenderers == null || fadeRenderers.Length == 0;
+        if (!needsRenderers)
+        {
+            bool hasValid = false;
+            foreach (var r in fadeRenderers)
+            {
+                if (r != null) { hasValid = true; break; }
+            }
+            if (!hasValid) needsRenderers = true;
+        }
+
+        if (needsRenderers && player != null)
             fadeRenderers = player.GetComponentsInChildren<Renderer>();
 
-        fadeMaterials = new Material[fadeRenderers.Length];
-        for (int i = 0; i < fadeRenderers.Length; i++)
+        if (fadeCurve == null || fadeCurve.length < 2)
+            fadeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+        if (fadeRenderers != null && fadeRenderers.Length > 0)
         {
-            fadeMaterials[i] = fadeRenderers[i].material;
-            SetMaterialTransparent(fadeMaterials[i]);
+            fadeMaterials = new Material[fadeRenderers.Length];
+            for (int i = 0; i < fadeRenderers.Length; i++)
+            {
+                if (fadeRenderers[i] != null)
+                {
+                    fadeMaterials[i] = fadeRenderers[i].material;
+                    SetMaterialTransparent(fadeMaterials[i]);
+                }
+            }
         }
     }
 
@@ -103,6 +133,7 @@ public class CameraRig : MonoBehaviour
             HandleClimbLook();
             HandleClimbPosition();
             HandleFOV();
+            HandleFade();
             return;
         }
 
@@ -160,31 +191,31 @@ public class CameraRig : MonoBehaviour
         }
         else
         {
-            // TPS z unikaniem œcian
+            // TPS z unikaniem scian
             Quaternion orbitRot = Quaternion.Euler(currentPitch, currentYaw, 0f);
             Vector3 offset = orbitRot * new Vector3(0f, 0f, -tpsDistance);
 
-            // Punkt zaczepienia: nad graczem (np. klatka piersiowa/g³owa)
-            Vector3 pivot = player.position + Vector3.up * tpsHeight;
+            // Punkt zaczepienia: nad graczem (np. klatka piersiowa/glowa)
+            Vector3 pivot = player != null ? player.position + Vector3.up * tpsHeight : transform.position;
 
             // Docelowa pozycja kamery (bez kolizji)
             Vector3 desiredPos = pivot + offset;
 
-            // SprawdŸ, czy miêdzy pivotem a desiredPos jest œciana
+            // Sprawdz, czy miedzy pivotem a desiredPos jest sciana
             Vector3 dir = (desiredPos - pivot).normalized;
             float dist = Vector3.Distance(pivot, desiredPos);
 
             Vector3 finalPos = desiredPos;
 
-            // SphereCast – wykrywa œciany po drodze
+            // SphereCast - wykrywa sciany po drodze
             if (Physics.SphereCast(pivot, cameraCollisionRadius, dir, out RaycastHit hit, dist, collisionMask, QueryTriggerInteraction.Ignore))
             {
-                // Kamera zatrzymuje siê przed œcian¹
+                // Kamera zatrzymuje sie przed sciana
                 float safeDist = Mathf.Max(hit.distance - collisionMargin, minCameraDistance);
                 finalPos = pivot + dir * safeDist;
             }
 
-            // P³ynne przybli¿anie do finalPos
+            // Plynne przyblizanie do finalPos
             transform.position = Vector3.Lerp(transform.position, finalPos, transitionSpeed * 2f * Time.deltaTime);
 
             // Rotacja: patrz na pivot
@@ -197,6 +228,9 @@ public class CameraRig : MonoBehaviour
 
     Vector3 GetAnchorPosition()
     {
+        if (cameraSprintAnchor == null)
+            return player != null ? player.position + Vector3.up * 1.5f : transform.position;
+
         if (characterController == null)
             return cameraSprintAnchor.position;
 
@@ -259,11 +293,11 @@ public class CameraRig : MonoBehaviour
             return;
         }
 
-        float horizontalSpeed = new Vector3(
-            playerController.GetComponent<CharacterController>().velocity.x,
-            0f,
-            playerController.GetComponent<CharacterController>().velocity.z
-        ).magnitude;
+        float horizontalSpeed = 0f;
+        if (characterController != null)
+        {
+            horizontalSpeed = new Vector3(characterController.velocity.x, 0f, characterController.velocity.z).magnitude;
+        }
 
         bool bobActive = bobOnlyWhenSprinting
             ? playerController.IsSprintActive
@@ -294,36 +328,103 @@ public class CameraRig : MonoBehaviour
 
     void HandleFade()
     {
-        if (fadeMaterials == null || fadeMaterials.Length == 0) return;
+        if (fadeRenderers == null || fadeRenderers.Length == 0) return;
 
-        float dist = Vector3.Distance(transform.position - bobOffset, player.position);
-        float normalized = Mathf.Clamp01(dist / tpsDistance);
-        float alpha = fadeCurve.Evaluate(normalized);
+        // Licz dystans kamery do pivota gracza (klatka piersiowa / glowa)
+        Vector3 pivot = player != null ? player.position + Vector3.up * tpsHeight : transform.position;
+        float currentDist = Vector3.Distance(transform.position - bobOffset, pivot);
 
-        if (isInSprintView || isCrouching)
-            alpha = 0f;
+        float alpha = 1f;
 
-        foreach (var mat in fadeMaterials)
+        if (isClimbing)
         {
-            if (mat.HasProperty("_Color"))
+            alpha = 0f;
+        }
+        else if (currentDist <= fadeEndDistance)
+        {
+            alpha = 0f;
+        }
+        else if (currentDist >= fadeStartDistance)
+        {
+            // Powyzej fadeStartDistance gracz jest ZAWSZE w 100% widoczny i solidny
+            alpha = 1f;
+        }
+        else
+        {
+            // Plynne przejscie miedzy fadeEndDistance (0) a fadeStartDistance (1)
+            float t = Mathf.InverseLerp(fadeEndDistance, fadeStartDistance, currentDist);
+
+            // Zabezpieczenie przed odwrocona krzywa z inspektora (gdzie time 1 mial wartosc 0)
+            if (fadeCurve != null && fadeCurve.length >= 2 && fadeCurve.Evaluate(1f) > 0.5f)
+                alpha = fadeCurve.Evaluate(t);
+            else
+                alpha = Mathf.SmoothStep(0f, 1f, t);
+
+            alpha = Mathf.Clamp01(alpha);
+        }
+
+        bool renderersVisible = alpha > 0.01f;
+
+        for (int i = 0; i < fadeRenderers.Length; i++)
+        {
+            if (fadeRenderers[i] == null) continue;
+
+            // Wylacz renderer, gdy jest calkowicie niewidoczny, aby uniknac przenikania wnetrza modelu do kamery
+            fadeRenderers[i].enabled = renderersVisible;
+
+            if (renderersVisible && fadeMaterials != null && i < fadeMaterials.Length && fadeMaterials[i] != null)
             {
-                Color c = mat.color;
-                c.a = alpha;
-                mat.color = c;
+                ApplyAlpha(fadeMaterials[i], alpha);
             }
+        }
+    }
+
+    void ApplyAlpha(Material mat, float alpha)
+    {
+        if (mat == null) return;
+
+        // URP Lit / Simple Lit / Unlit
+        if (mat.HasProperty("_BaseColor"))
+        {
+            Color c = mat.GetColor("_BaseColor");
+            c.a = alpha;
+            mat.SetColor("_BaseColor", c);
+        }
+
+        // Standard / Built-in / Legacy
+        if (mat.HasProperty("_Color"))
+        {
+            Color c = mat.GetColor("_Color");
+            c.a = alpha;
+            mat.SetColor("_Color", c);
         }
     }
 
     void SetMaterialTransparent(Material mat)
     {
+        if (mat == null) return;
+
+        // 1. Universal Render Pipeline (URP)
+        if (mat.HasProperty("_Surface"))
+            mat.SetFloat("_Surface", 1f); // 0 = Opaque, 1 = Transparent
+
+        if (mat.HasProperty("_Blend"))
+            mat.SetFloat("_Blend", 0f); // 0 = Alpha blend
+
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+
+        // 2. Standard / Built-in Pipeline
         mat.SetOverrideTag("RenderType", "Transparent");
         mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         mat.SetInt("_ZWrite", 0);
-        mat.DisableKeyword("_ALPHATEST_ON");
         mat.EnableKeyword("_ALPHABLEND_ON");
-        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-        mat.SetFloat("_Mode", 2f);
+        if (mat.HasProperty("_Mode"))
+            mat.SetFloat("_Mode", 2f); // Fade mode
     }
 }
+
+

@@ -1,30 +1,30 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
 public class EnemyTeleporter : MonoBehaviour
 {
     [Header("Teleportacja")]
-    [Tooltip("Jeœli przeciwnik jest dalej ni¿ to od gracza – teleportuj")]
+    [Tooltip("Jesli przeciwnik jest dalej niz to od gracza - teleportuj")]
     public float teleportTriggerDistance = 35f;
-    [Tooltip("Na jak¹ odleg³oœæ od gracza teleportowaæ (min)")]
+    [Tooltip("Na jaka odleglosc od gracza teleportowac (min)")]
     public float teleportMinDistance = 18f;
-    [Tooltip("Na jak¹ odleg³oœæ od gracza teleportowaæ (max)")]
+    [Tooltip("Na jaka odleglosc od gracza teleportowac (max)")]
     public float teleportMaxDistance = 25f;
-    [Tooltip("Minimalna odleg³oœæ od gracza, ¿eby nie pojawi³ siê tu¿ obok")]
+    [Tooltip("Minimalna odleglosc od gracza, zeby nie pojawil sie tuz obok")]
     public float teleportSafetyDistance = 15f;
 
-    [Header("Widocznoœæ")]
-    [Tooltip("K¹t sto¿ka widzenia kamery, w którym przeciwnik nie mo¿e siê pojawiæ")]
+    [Header("Widocznosc")]
+    [Tooltip("Kat stozka widzenia kamery, w ktorym przeciwnik nie moze sie pojawic")]
     public float cameraFovAngle = 70f;
-    [Tooltip("Zasiêg widzenia kamery (raycast)")]
+    [Tooltip("Zasieg widzenia kamery (raycast)")]
     public float cameraSightRange = 60f;
 
-    [Header("Próby")]
+    [Header("Proby")]
     public int maxAttempts = 10;
 
     [Header("Debug")]
-    public bool debugLogs = true;
+    public bool debugLogs = false;
 
     private Transform player;
     private Camera playerCamera;
@@ -62,6 +62,7 @@ public class EnemyTeleporter : MonoBehaviour
             if (candidate == Vector3.zero) continue;
             if (Vector3.Distance(candidate, player.position) < teleportSafetyDistance) continue;
             if (IsVisibleToPlayer(candidate)) continue;
+            if (IsCandidateInForbiddenZone(candidate)) continue;
 
             if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3f, NavMesh.AllAreas))
             {
@@ -71,28 +72,27 @@ public class EnemyTeleporter : MonoBehaviour
         }
 
         if (debugLogs)
-            Debug.Log("[Teleporter] Nie uda³o siê znaleŸæ miejsca – zostajê na miejscu");
+            Debug.Log("[Teleporter] Nie udalo sie znalezc miejsca - zostaje na miejscu");
     }
 
     Vector3 PickCandidate()
     {
-        // Losowy kierunek i odleg³oœæ od gracza
+        // Losowy kierunek i odleglosc od gracza
         float angle = Random.value * Mathf.PI * 2f;
         float dist = Random.Range(teleportMinDistance, teleportMaxDistance);
 
         Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
         return player.position + dir * dist;
-        
-        // Nowa metoda:
-        bool IsCandidateInForbiddenZone(Vector3 pos)
+    }
+
+    bool IsCandidateInForbiddenZone(Vector3 pos)
+    {
+        ForbiddenZone[] zones = FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None);
+        foreach (var z in zones)
         {
-            ForbiddenZone[] zones = FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None);
-            foreach (var z in zones)
-            {
-                if (z != null && z.ContainsPoint(pos)) return true;
-            }
-            return false;
+            if (z != null && z.ContainsPoint(pos)) return true;
         }
+        return false;
     }
 
     bool IsVisibleToPlayer(Vector3 pos)
@@ -105,19 +105,19 @@ public class EnemyTeleporter : MonoBehaviour
         // Wektor od kamery do pozycji
         Vector3 toPos = pos - camPos;
 
-        // SprawdŸ k¹t w sto¿ku widzenia
+        // Sprawdz kat w stozku widzenia
         float angle = Vector3.Angle(camForward, toPos);
-        if (angle > cameraFovAngle * 0.5f) return false; // poza sto¿kiem – niewidoczny
+        if (angle > cameraFovAngle * 0.5f) return false; // poza stozkiem - niewidoczny
 
-        // Raycast – czy nic nie zas³ania
+        // Raycast - czy nic nie zaslania
         if (Physics.Raycast(camPos, toPos.normalized, out RaycastHit hit, toPos.magnitude))
         {
-            // Jeœli trafi³ coœ innego ni¿ grunt – zas³oniête
+            // Jesli trafil cos innego niz grunt - zasloniete
             if (hit.collider.gameObject != gameObject && hit.collider.gameObject.layer != LayerMask.NameToLayer("Ground"))
                 return false;
         }
 
-        // W zasiêgu, w sto¿ku, bez przeszkód – widoczny
+        // W zasiegu, w stozku, bez przeszkod - widoczny
         return true;
     }
 

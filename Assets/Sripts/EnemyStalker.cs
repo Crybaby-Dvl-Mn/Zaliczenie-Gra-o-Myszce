@@ -1,37 +1,38 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.AI;
 using System.Collections.Generic;
 
 [RequireComponent(typeof(NavMeshAgent))]
 public class EnemyStalker : MonoBehaviour
 {
-    [Header("Patrol – strefy wokó³ gracza")]
+    [Header("Patrol - strefy wokol gracza")]
     public float patrolRadius = 25f;
     public float wanderRadius = 20f;
     public float wanderMinDistance = 8f;
     public float patrolSpeed = 2f;
     public float patrolWaitTime = 2f;
 
-    [Header("S³uch")]
+    [Header("Sluch")]
     public float hearingRadius = 15f;
     public float investigateTimeLight = 5f;
     public float investigateTimeLoud = 3f;
 
     [Header("Zapach / wyczucie")]
     public float smellRadius = 8f;
+    [Tooltip("Mnoznik zasiegu wechu gdy gracz kuca (np. 0.45 = zasieg spada do ~3.6m, umozliwiajac ciche skradanie sie)")]
+    public float crouchSmellMultiplier = 0.45f;
+    [Tooltip("Co ile sekund potwor odswieza trop wechowy (zamiast ciaglego radaru co klatke)")]
+    public float smellInterval = 2.0f;
 
-    [Header("Poœcig")]
+    [Header("Poscig i gubienie sladu")]
     public float chaseRadius = 6f;
     public float chaseSpeed = 5.5f;
     public float chaseGiveUpRadius = 20f;
 
-    [Header("Spowolnienie w poœcigu (gdy przenika przez Climbable)")]
-    public float chaseSlowMultiplier = 0.6f;
+    [Header("Opoznienie wejscia w Chase (przygotowanie do szarzy)")]
+    public float chaseWindupTime = 1.5f;
 
-    [Header("OpóŸnienie wejœcia w Chase")]
-    public float chaseWindupTime = 5f;
-
-    [Header("Prêdkoœci – investigate")]
+    [Header("Predkosci - investigate")]
     public float investigateWalkSpeed = 2.5f;
     public float investigateRunSpeed = 5f;
 
@@ -57,8 +58,15 @@ public class EnemyStalker : MonoBehaviour
     private Vector3 investigateTarget;
 
     private float chaseWindupTimer;
+    private float smellTimer;
+    private float chaseLostTimer;
 
-    // Tymczasowe spowolnienie (np. po teleporcie)
+    // Zmienne dla aktywnego stanu Search (rozgladanie sie)
+    private float searchLookTimer;
+    private int searchLookPhase;
+    private Quaternion searchStartRotation;
+
+    // Tymczasowe spowolnienie (np. po teleporcie przez Climbable / TeleportPoint)
     private float tempSlowTimer = 0f;
     private float tempSlowMultiplier = 1f;
 
@@ -66,6 +74,12 @@ public class EnemyStalker : MonoBehaviour
     {
         agent = GetComponent<NavMeshAgent>();
         enemyAttack = GetComponent<EnemyAttack>();
+
+        if (agent != null)
+        {
+            // Bezpieczny dystans zatrzymania, aby wrÃ³g nie prÃ³bowaÅ‚ wejÅ›Ä‡ w Å›rodek gracza / wbiÄ‡ siÄ™ w Å›cianÄ™
+            agent.stoppingDistance = 1.3f;
+        }
 
         var playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
@@ -106,11 +120,13 @@ public class EnemyStalker : MonoBehaviour
 
         bool playerInForbidden = IsPointInAnyZone(player.position);
 
+        // Obsluga stref zakazanych (bezpiecznych norek gracza)
         if (playerInForbidden)
         {
             if (CurrentState == State.Chase || CurrentState == State.ChaseWindup || CurrentState == State.Investigate)
             {
                 CurrentState = State.BlockedByZone;
+                stateTimer = 0f;
                 if (agent.hasPath) agent.ResetPath();
             }
             else if (CurrentState == State.Patrol)
@@ -124,7 +140,10 @@ public class EnemyStalker : MonoBehaviour
             }
 
             if (CurrentState == State.BlockedByZone)
+            {
+                UpdateBlockedByZone();
                 return;
+            }
         }
         else
         {
@@ -136,21 +155,15 @@ public class EnemyStalker : MonoBehaviour
             }
         }
 
+        // Wejscie w poÅ›cig (ChaseWindup), gdy gracz podejdzie zbyt blisko (chaseRadius)
         if (!playerInForbidden && distToPlayer <= chaseRadius &&
             CurrentState != State.Chase && CurrentState != State.ChaseWindup)
         {
             EnterChaseWindup();
         }
 
-        if (!playerInForbidden && CurrentState != State.Chase && CurrentState != State.ChaseWindup &&
-            distToPlayer <= smellRadius)
-        {
-            lastKnownPlayerPos = player.position;
-            if (CurrentState != State.Investigate || investigateTarget != player.position)
-            {
-                EnterInvestigate(player.position, investigateTimeLight, investigateWalkSpeed);
-            }
-        }
+        // Ulepszony wech: odswiezany co interwal, z redukcja zasiegu gdy gracz kuca
+        HandleSmellDetection(distToPlayer, playerInForbidden);
 
         switch (CurrentState)
         {
@@ -159,7 +172,33 @@ public class EnemyStalker : MonoBehaviour
             case State.Chase: UpdateChase(); break;
             case State.ChaseWindup: UpdateChaseWindup(); break;
             case State.Search: UpdateSearch(); break;
-            case State.BlockedByZone: break;
+            case State.BlockedByZone: UpdateBlockedByZone(); break;
+        }
+    }
+
+    void HandleSmellDetection(float distToPlayer, bool playerInForbidden)
+    {
+        if (playerInForbidden) return;
+        if (CurrentState == State.Chase || CurrentState == State.ChaseWindup) return;
+
+        smellTimer += Time.deltaTime;
+        if (smellTimer >= smellInterval)
+        {
+            smellTimer = 0f;
+
+            // Kucanie zmniejsza wydzielany zapach / szelest
+            float currentSmellRange = (playerController != null && playerController.IsCrouching)
+                ? smellRadius * crouchSmellMultiplier
+                : smellRadius;
+
+            if (distToPlayer <= currentSmellRange)
+            {
+                lastKnownPlayerPos = player.position;
+                if (CurrentState != State.Investigate || Vector3.Distance(investigateTarget, player.position) > 2f)
+                {
+                    EnterInvestigate(player.position, investigateTimeLight, investigateWalkSpeed);
+                }
+            }
         }
     }
 
@@ -173,7 +212,7 @@ public class EnemyStalker : MonoBehaviour
         transform.position = position;
         agent.enabled = true;
 
-        // Po teleporcie – kontynuuj poœcig
+        // Po teleporcie - kontynuuj poscig
         if (CurrentState == State.Chase || CurrentState == State.ChaseWindup)
             agent.SetDestination(player.position);
     }
@@ -201,48 +240,205 @@ public class EnemyStalker : MonoBehaviour
         if (lookTarget != transform.position)
         {
             Quaternion lookRot = Quaternion.LookRotation(lookTarget - transform.position);
-            transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 5f * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 8f * Time.deltaTime);
         }
 
         if (chaseWindupTimer <= 0f)
+        {
             CurrentState = State.Chase;
+            chaseLostTimer = 0f;
+        }
     }
 
-    // --- SPOWOLNIENIE ---
+    // --- CHASE ---
 
-    void ApplySpeedMultiplier()
+    void UpdateChase()
     {
-        float mult = 1f;
-
-        if (climbController != null && climbController.IsClimbing)
-            mult *= playerAnimSlowMultiplier;
-
-        if (CurrentState == State.Chase)
-            mult *= chaseSlowMultiplier;
-
-        mult *= tempSlowMultiplier;
-
-        float baseSpeed = patrolSpeed;
-        switch (CurrentState)
+        if (IsPointInAnyZone(player.position))
         {
-            case State.Patrol: baseSpeed = patrolSpeed; break;
-            case State.Investigate: baseSpeed = investigateWalkSpeed; break;
-            case State.Chase: baseSpeed = chaseSpeed; break;
-            case State.ChaseWindup: baseSpeed = 0f; break;
-            case State.Search: baseSpeed = investigateWalkSpeed; break;
+            CurrentState = State.BlockedByZone;
+            stateTimer = 0f;
+            if (agent.hasPath) agent.ResetPath();
+            return;
         }
 
-        agent.speed = baseSpeed * mult;
+        float dist = Vector3.Distance(transform.position, player.position);
+
+        if (dist > chaseGiveUpRadius)
+        {
+            EnterSearch();
+            return;
+        }
+
+        // Sprawdz czy potwor widzi gracza lub slyszy jego glosny bieg
+        bool hasContact = HasContactWithPlayer(dist);
+
+        if (hasContact)
+        {
+            lastKnownPlayerPos = player.position;
+            agent.SetDestination(player.position);
+            chaseLostTimer = 0f;
+        }
+        else
+        {
+            // Gracz zniknal za sciana i nie biega - potwor biegnie do ostatniego widzianego punktu
+            chaseLostTimer += Time.deltaTime;
+            agent.SetDestination(lastKnownPlayerPos);
+
+            // Gdy potwor dobiegl do ostatniego miejsca, a gracza nie widac -> przechodzi w aktywne szukanie
+            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.2f)
+            {
+                EnterSearch();
+            }
+        }
     }
 
-    // --- STREFY ---
-
-    bool IsPointInAnyZone(Vector3 point)
+    bool HasContactWithPlayer(float distToPlayer)
     {
-        foreach (var zone in forbiddenZones)
-            if (zone != null && zone.ContainsPoint(point))
-                return true;
-        return false;
+        // 1. Zawsze kontakt na bardzo bliskim dystansie (oddech / dotyk)
+        if (distToPlayer <= 2.5f) return true;
+
+        // 2. Gracz glosno biegnie - potwor go doskonale slyszy
+        if (playerController != null && playerController.IsSprintActive) return true;
+
+        // 3. Prosta linia wzroku bez scian (Raycast)
+        Vector3 eyePos = transform.position + Vector3.up * 1.5f;
+        Vector3 targetPos = player.position + Vector3.up * 1.0f;
+        Vector3 dir = targetPos - eyePos;
+
+        if (Physics.Raycast(eyePos, dir.normalized, out RaycastHit hit, dir.magnitude, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.gameObject != player.gameObject && !hit.collider.transform.IsChildOf(player))
+            {
+                // Przeszkoda zaslania gracza
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // --- SEARCH ---
+
+    void EnterSearch()
+    {
+        CurrentState = State.Search;
+        stateTimer = 0f;
+        searchLookTimer = 0f;
+        searchLookPhase = 0;
+        searchStartRotation = transform.rotation;
+        agent.SetDestination(lastKnownPlayerPos);
+    }
+
+    void UpdateSearch()
+    {
+        // Dopoki dochodzi do miejsca szukania - niech idzie
+        if (agent.pathPending || agent.remainingDistance > agent.stoppingDistance + 0.2f)
+            return;
+
+        stateTimer += Time.deltaTime;
+        searchLookTimer += Time.deltaTime;
+
+        // Plynne rozgladanie sie i weszenie w lewo/prawo (zamiast stania jak kolek)
+        float angleOffset = Mathf.Sin(searchLookTimer * 2.5f) * 45f;
+        transform.rotation = searchStartRotation * Quaternion.Euler(0f, angleOffset, 0f);
+
+        // Faza 2: Po 2.5s rozgladania sprobuj sprawdzic pobliski punkt
+        if (searchLookPhase == 0 && stateTimer >= 2.5f)
+        {
+            searchLookPhase = 1;
+            Vector2 randCircle = Random.insideUnitCircle * 4f;
+            Vector3 inspectNear = lastKnownPlayerPos + new Vector3(randCircle.x, 0f, randCircle.y);
+            if (NavMesh.SamplePosition(inspectNear, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            {
+                agent.SetDestination(hit.position);
+                searchStartRotation = Quaternion.LookRotation((hit.position - transform.position).normalized);
+            }
+        }
+
+        if (stateTimer >= investigateTimeLight)
+        {
+            CurrentState = State.Patrol;
+            stateTimer = 0f;
+            PickNextPatrolTarget();
+        }
+    }
+
+    // --- BLOCKED BY ZONE ---
+
+    void UpdateBlockedByZone()
+    {
+        // Potwor stoi przed granica nory i obserwuje gracza, nie zamierajac w bezruchu
+        Vector3 dirToPlayer = player.position - transform.position;
+        dirToPlayer.y = 0f;
+        if (dirToPlayer.sqrMagnitude > 0.01f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(dirToPlayer);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 3f * Time.deltaTime);
+        }
+
+        stateTimer += Time.deltaTime;
+        // Po 3.5s czekania potwor rezygnuje i wraca do patrolowania terenu wokol nory
+        if (stateTimer >= 3.5f)
+        {
+            CurrentState = State.Patrol;
+            stateTimer = 0f;
+            PickNextPatrolTarget();
+        }
+    }
+
+    // --- INVESTIGATE ---
+
+    public void HearNoise(Vector3 noisePos, bool loud)
+    {
+        if (CurrentState == State.Chase || CurrentState == State.ChaseWindup || CurrentState == State.BlockedByZone) return;
+        if (enemyAttack != null && enemyAttack.IsStunned) return;
+        if (Vector3.Distance(transform.position, noisePos) > hearingRadius) return;
+        if (IsPointInAnyZone(noisePos)) return;
+
+        lastKnownPlayerPos = noisePos;
+        EnterInvestigate(noisePos, loud ? investigateTimeLoud : investigateTimeLight,
+                        loud ? investigateRunSpeed : investigateWalkSpeed);
+    }
+
+    void EnterInvestigate(Vector3 target, float duration, float speed)
+    {
+        CurrentState = State.Investigate;
+        stateTimer = 0f;
+        investigateTarget = target;
+        investigateDuration = duration;
+
+        Vector3 safeTarget = target;
+        if (IsPointInAnyZone(target))
+            safeTarget = FindSafePointOutsideZones(target);
+
+        agent.SetDestination(safeTarget);
+    }
+
+    Vector3 FindSafePointOutsideZones(Vector3 inside)
+    {
+        Vector3 dir = (transform.position - player.position).normalized;
+        for (int i = 1; i <= 10; i++)
+        {
+            Vector3 candidate = inside + dir * (i * 0.5f);
+            if (!IsPointInAnyZone(candidate) && NavMesh.SamplePosition(candidate, out NavMeshHit hit, 1f, NavMesh.AllAreas))
+                return hit.position;
+        }
+        return transform.position;
+    }
+
+    void UpdateInvestigate()
+    {
+        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
+        {
+            stateTimer += Time.deltaTime;
+            if (stateTimer >= investigateDuration)
+            {
+                CurrentState = State.Patrol;
+                stateTimer = 0f;
+                PickNextPatrolTarget();
+            }
+        }
     }
 
     // --- PATROL ---
@@ -318,95 +514,38 @@ public class EnemyStalker : MonoBehaviour
         if (agent.hasPath) agent.ResetPath();
     }
 
-    // --- INVESTIGATE ---
+    // --- SPOWOLNIENIE ---
 
-    public void HearNoise(Vector3 noisePos, bool loud)
+    void ApplySpeedMultiplier()
     {
-        if (CurrentState == State.Chase || CurrentState == State.ChaseWindup || CurrentState == State.BlockedByZone) return;
-        if (enemyAttack != null && enemyAttack.IsStunned) return;
-        if (Vector3.Distance(transform.position, noisePos) > hearingRadius) return;
-        if (IsPointInAnyZone(noisePos)) return;
+        float mult = 1f;
 
-        lastKnownPlayerPos = noisePos;
-        EnterInvestigate(noisePos, loud ? investigateTimeLoud : investigateTimeLight,
-                        loud ? investigateRunSpeed : investigateWalkSpeed);
-    }
+        if (climbController != null && climbController.IsClimbing)
+            mult *= playerAnimSlowMultiplier;
 
-    void EnterInvestigate(Vector3 target, float duration, float speed)
-    {
-        CurrentState = State.Investigate;
-        stateTimer = 0f;
-        investigateTarget = target;
-        investigateDuration = duration;
+        // Zastosuj tymczasowe spowolnienie (np. z TeleportPoint)
+        mult *= tempSlowMultiplier;
 
-        Vector3 safeTarget = target;
-        if (IsPointInAnyZone(target))
-            safeTarget = FindSafePointOutsideZones(target);
-
-        agent.SetDestination(safeTarget);
-    }
-
-    Vector3 FindSafePointOutsideZones(Vector3 inside)
-    {
-        Vector3 dir = (transform.position - player.position).normalized;
-        for (int i = 1; i <= 10; i++)
+        float baseSpeed = patrolSpeed;
+        switch (CurrentState)
         {
-            Vector3 candidate = inside + dir * (i * 0.5f);
-            if (!IsPointInAnyZone(candidate) && NavMesh.SamplePosition(candidate, out NavMeshHit hit, 1f, NavMesh.AllAreas))
-                return hit.position;
-        }
-        return transform.position;
-    }
-
-    void UpdateInvestigate()
-    {
-        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
-        {
-            stateTimer += Time.deltaTime;
-            if (stateTimer >= investigateDuration)
-            {
-                CurrentState = State.Patrol;
-                stateTimer = 0f;
-                PickNextPatrolTarget();
-            }
-        }
-    }
-
-    // --- CHASE ---
-
-    void UpdateChase()
-    {
-        if (IsPointInAnyZone(player.position))
-        {
-            CurrentState = State.BlockedByZone;
-            if (agent.hasPath) agent.ResetPath();
-            return;
+            case State.Patrol: baseSpeed = patrolSpeed; break;
+            case State.Investigate: baseSpeed = investigateWalkSpeed; break;
+            case State.Chase: baseSpeed = chaseSpeed; break;
+            case State.ChaseWindup: baseSpeed = 0f; break;
+            case State.Search: baseSpeed = investigateWalkSpeed; break;
         }
 
-        agent.SetDestination(player.position);
-
-        float dist = Vector3.Distance(transform.position, player.position);
-        if (dist > chaseGiveUpRadius)
-        {
-            CurrentState = State.Search;
-            stateTimer = 0f;
-            agent.SetDestination(lastKnownPlayerPos);
-        }
+        agent.speed = baseSpeed * mult;
     }
 
-    // --- SEARCH ---
+    // --- STREFY ---
 
-    void UpdateSearch()
+    bool IsPointInAnyZone(Vector3 point)
     {
-        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
-        {
-            stateTimer += Time.deltaTime;
-            if (stateTimer >= investigateTimeLight)
-            {
-                CurrentState = State.Patrol;
-                stateTimer = 0f;
-                PickNextPatrolTarget();
-            }
-        }
+        foreach (var zone in forbiddenZones)
+            if (zone != null && zone.ContainsPoint(point))
+                return true;
+        return false;
     }
 }

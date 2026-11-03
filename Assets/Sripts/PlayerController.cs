@@ -1,31 +1,31 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("Prêdkoœci – CHÓD (domyœlne)")]
+    [Header("PrÄ™dkoÅ›ci â€“ CHÃ“D (domyÅ›lne)")]
     public float walkForward = 3f;
     public float walkBackward = 1.8f;
     public float walkStrafe = 2.2f;
 
-    [Header("Prêdkoœci – BIEG (Shift)")]
+    [Header("PrÄ™dkoÅ›ci â€“ BIEG (Shift)")]
     public float sprintForward = 6f;
     public float sprintBackward = 3.5f;
     public float sprintStrafe = 4.5f;
 
-    [Header("Prêdkoœci – KUCANIE (Ctrl)")]
+    [Header("PrÄ™dkoÅ›ci â€“ KUCANIE (Ctrl)")]
     public float crouchForward = 1.8f;
     public float crouchBackward = 1.2f;
     public float crouchStrafe = 1.5f;
 
-    [Header("P³ynnoœæ ruchu")]
+    [Header("PÅ‚ynnoÅ›Ä‡ ruchu")]
     public float acceleration = 8f;
     public float rotationSpeed = 10f;
 
     [Header("Start sprintu")]
     public float sprintSpinUpTime = 0.5f;
 
-    [Header("Wysokoœci CharacterControllera")]
+    [Header("WysokoÅ›ci CharacterControllera")]
     public float sprintHeight = 1.7f;
     public float crouchHeight = 1.2f;
     public float heightChangeSpeed = 10f;
@@ -35,7 +35,7 @@ public class PlayerController : MonoBehaviour
     public float ceilingCheckMargin = 0.1f;
 
     [Header("Debug")]
-    public bool debugLogs = true;
+    public bool debugLogs = false;
 
     [Header("Referencje")]
     public Transform cameraTransform;
@@ -153,7 +153,7 @@ public class PlayerController : MonoBehaviour
         }
 
         if (!controller.isGrounded)
-            currentVelocity.y -= 9.81f;
+            currentVelocity.y += Physics.gravity.y * Time.deltaTime;
         else
             currentVelocity.y = -1f;
 
