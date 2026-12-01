@@ -1,4 +1,4 @@
-﻿Shader "PSX/Lite/Unlit Transparent"
+Shader "PSX/Lite/Unlit Transparent"
 {
     Properties
     {
@@ -15,6 +15,7 @@
 
         Pass
         {
+            Tags { "LightMode" = "UniversalForward" }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag

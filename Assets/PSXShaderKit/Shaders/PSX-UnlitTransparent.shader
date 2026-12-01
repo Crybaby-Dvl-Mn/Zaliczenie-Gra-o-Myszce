@@ -1,4 +1,4 @@
-﻿Shader "PSX/Unlit Transparent"
+Shader "PSX/Unlit Transparent"
 {
     Properties
     {
@@ -16,6 +16,7 @@
 
         Pass
         {
+            Tags { "LightMode" = "UniversalForward" }
             CGPROGRAM
             #pragma vertex vert
             #pragma geometry geom

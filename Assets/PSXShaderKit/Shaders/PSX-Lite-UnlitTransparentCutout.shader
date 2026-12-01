@@ -1,4 +1,4 @@
-﻿Shader "PSX/Lite/Unlit Cutout"
+Shader "PSX/Lite/Unlit Cutout"
 {
     Properties
     {
@@ -15,6 +15,7 @@
 
         Pass
         {
+            Tags { "LightMode" = "UniversalForward" }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag

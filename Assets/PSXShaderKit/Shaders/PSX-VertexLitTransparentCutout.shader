@@ -1,4 +1,4 @@
-﻿Shader "PSX/Vertex Lit Cutout"
+Shader "PSX/Vertex Lit Cutout"
 {
 	Properties
 	{
@@ -49,6 +49,37 @@
 
 		ENDCG
 		}
+
+		Pass
+		{
+			Tags { "LightMode" = "UniversalForward" }
+			CGPROGRAM
+			#pragma vertex vert
+			#pragma geometry geom
+			#pragma fragment frag
+			#pragma multi_compile_fog
+            #pragma multi_compile_geometry __ PSX_ENABLE_CUSTOM_VERTEX_LIGHTING
+			#pragma multi_compile_geometry __ PSX_FLAT_SHADING_MODE_CENTER
+			#pragma multi_compile PSX_TRIANGLE_SORT_OFF PSX_TRIANGLE_SORT_CENTER_Z PSX_TRIANGLE_SORT_CLOSEST_Z PSX_TRIANGLE_SORT_CENTER_VIEWDIST PSX_TRIANGLE_SORT_CLOSEST_VIEWDIST PSX_TRIANGLE_SORT_CUSTOM
+
+			#include "UnityCG.cginc"
+			#include "PSX-Utils.cginc"
+
+			samplerCUBE _Cubemap;
+			sampler2D _ReflectionMap;
+			float4 _CubemapColor;
+			float _Cutoff;
+			
+            #define PSX_VERTEX_LIT
+			#define PSX_CUBEMAP _Cubemap
+			#define PSX_CUBEMAP_COLOR _CubemapColor
+			#define PSX_CUTOUT_VAL _Cutoff
+			
+			#include "PSX-ShaderSrc.cginc"
+
+			ENDCG
+		}
+
 
 		Pass
 		{

@@ -1,4 +1,4 @@
-﻿Shader "PSX/Lite/Vertex Lit"
+Shader "PSX/Lite/Vertex Lit"
 {
     Properties
     {
@@ -45,6 +45,31 @@
 
         ENDCG
         }
+
+        Pass
+        {
+            Tags { "LightMode" = "UniversalForward" }
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #pragma multi_compile __ PSX_ENABLE_CUSTOM_VERTEX_LIGHTING
+
+            #include "UnityCG.cginc"
+            #include "PSX-Utils.cginc"
+
+			samplerCUBE _Cubemap;
+            sampler2D _ReflectionMap;
+			float4 _CubemapColor;
+			
+            #define PSX_VERTEX_LIT
+			#define PSX_CUBEMAP _Cubemap
+			#define PSX_CUBEMAP_COLOR _CubemapColor
+			
+            #include "PSX-ShaderSrc-Lite.cginc"
+        ENDCG
+        }
+
 
         Pass
         {

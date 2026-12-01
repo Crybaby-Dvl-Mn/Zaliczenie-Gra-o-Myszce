@@ -1,4 +1,4 @@
-﻿Shader "PSX/Lite/Vertex Lit Transparent"
+Shader "PSX/Lite/Vertex Lit Transparent"
 {
 	Properties
 	{
@@ -33,6 +33,25 @@
 
 		ENDCG
 		}
+
+		Pass
+		{
+			Tags { "LightMode" = "UniversalForward" }
+			CGPROGRAM
+			#pragma vertex vert
+			#pragma fragment frag
+			#pragma multi_compile_fog
+            #pragma multi_compile __ PSX_ENABLE_CUSTOM_VERTEX_LIGHTING
+
+			#include "UnityCG.cginc"
+			#include "PSX-Utils.cginc"
+
+			#define PSX_VERTEX_LIT
+			#include "PSX-ShaderSrc-Lite.cginc"
+
+		ENDCG
+		}
+
 
 		Pass
 		{

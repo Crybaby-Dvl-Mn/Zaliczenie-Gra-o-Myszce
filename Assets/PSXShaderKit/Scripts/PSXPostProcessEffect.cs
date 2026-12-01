@@ -1,12 +1,15 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace PSXShaderKit
 {
+    [ExecuteAlways]
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(Camera))]
     public class PSXPostProcessEffect : MonoBehaviour
     {
-        private enum ColorEmulationMode
+        public enum ColorEmulationMode
         {
             Off = 0,
             Fullscreen_Customizable = 1,
@@ -14,88 +17,106 @@ namespace PSXShaderKit
             PerObject_Accurate = 3
         };
 
-        private enum DitheringMatrixSize
+        public enum DitheringMatrixSize
         {
             Dither2x2 = 0,
             Dither4x4 = 1,
             Dither4x4_PS1Pattern = 2
         }
-        [Header("Resolution")]
-        [SerializeField]
-        [Range(0.0f, 1.0f)]
-        [Tooltip("Fakes a low-resolution look by changing how pixel values are sampled. Match with DitheringScale if using Fullscreen_Customizable color emulation.")]
-        private float _PixelationFactor = 1;
 
-        [Header("Color")]
+        public enum ResolutionMode
+        {
+            Preset = 0,
+            DownscaleFactor = 1,
+            Custom = 2
+        }
+
+        public enum ResolutionPreset
+        {
+            Res320x240 = 0, // PlayStation 1 standard (NTSC 320x240)
+            Res256x224 = 1, // Retro low-res (256x224)
+            Res640x480 = 2, // PlayStation 1 high-res (menus/racing)
+            Res512x240 = 3  // PlayStation 1 wide
+        }
+
+        [Header("Resolution & Pixelation")]
         [SerializeField]
-        [Tooltip("Whether to dither per-material on your objects, or full-screen as a post-process effect. Per-object uses a console-accurate dithering pattern.")]
-        private ColorEmulationMode _ColorEmulationMode = ColorEmulationMode.PerObject_Accurate;
+        [Tooltip("How the target retro resolution is determined.")]
+        private ResolutionMode _ResolutionMode = ResolutionMode.Preset;
+
         [SerializeField]
-        [Tooltip("The color depth, or amount of values per color channel. 256 is the console-accurate value to simulate a 24-bit color depth")]
+        [Tooltip("Standard retro console resolution preset.")]
+        private ResolutionPreset _ResolutionPreset = ResolutionPreset.Res320x240;
+
+        [SerializeField]
+        [Tooltip("Arbitrary custom pixel resolution.")]
+        private Vector2 _CustomResolution = new Vector2(320, 240);
+
+        [SerializeField]
+        [Range(0.01f, 1.0f)]
+        [Tooltip("Scale factor when using DownscaleFactor mode (0.25 = 1/4th native resolution).")]
+        private float _PixelationFactor = 0.25f;
+
+        [Header("Color & Dithering")]
+        [SerializeField]
+        [Tooltip("Color emulation mode: Fullscreen_Accurate simulates 15-bit PS1 color depth with authentic 4x4 Bayer matrix dithering.")]
+        private ColorEmulationMode _ColorEmulationMode = ColorEmulationMode.Fullscreen_Accurate;
+
+        [SerializeField]
+        [Tooltip("The color depth per channel for Fullscreen_Customizable mode.")]
         private Vector3 _FullscreenColorDepth = new Vector3(256, 256, 256);
-        [SerializeField]
-        [Tooltip("The color depth of the dithered output. Dithering happens after the color depth above is applied. 32 is the console-accurate value for a 15 bit color depth but doesn't look too good in linear color space.")]
-        private Vector3 _FullscreenDitherDepth = new Vector3(32, 32, 32);
-        [SerializeField]
-        [Tooltip("The matrix size to use when dithering. 4x4 is higher quality with more patterns. The 4x4 matrix with the PS1 pattern is the most accurate but darkens the image compared to the rest.")]
-        private DitheringMatrixSize _DitheringMatrixSize = DitheringMatrixSize.Dither4x4_PS1Pattern;
-        [SerializeField]
-        [Range(0.0f, 1.0f)]
-        [Tooltip("Scales the dithering pattern so that it's more visible at high resolutions. This will look weird as different pixels within the pattern will still have different values. " +
-                 "The best way to make the dithering visible is to drop your rendering resolution and display your framebuffer with point filtering.")]
-        private float _DitheringScale = 1;
 
-        [Header("Interlacing")]
         [SerializeField]
-        [Tooltip("The amount of rows of pixels that get affected by interlacing. 1 is console-accurate but only works on lower resolutions.")]
+        [Tooltip("The dither depth for Fullscreen_Customizable mode.")]
+        private Vector3 _FullscreenDitherDepth = new Vector3(32, 32, 32);
+
+        [SerializeField]
+        [Tooltip("The dithering matrix to use.")]
+        private DitheringMatrixSize _DitheringMatrixSize = DitheringMatrixSize.Dither4x4_PS1Pattern;
+
+        [SerializeField]
+        [Range(0.01f, 4.0f)]
+        [Tooltip("Scales the dithering matrix pattern relative to pixels.")]
+        private float _DitheringScale = 1.0f;
+
+        [Header("CRT Interlacing / Scanlines")]
+        [SerializeField]
+        [Tooltip("Thickness in pixel rows of scanlines/interlacing. 0 disables interlacing.")]
         private int _InterlacingSize = 1;
 
-        [Header("Shaders")]
+        [SerializeField]
+        [Range(0.0f, 1.0f)]
+        [Tooltip("Intensity / darkness of the interlacing scanlines.")]
+        private float _InterlacingDarkness = 0.35f;
+
+        [Header("Shaders (Auto-loaded if empty)")]
+        [SerializeField]
+        private Shader _UrpPostProcessShader;
         [SerializeField]
         private Shader _PostProcessShader;
-        private Material _PostProcessMaterial;
-
         [SerializeField]
         private Shader _PostProcessShaderAccurate;
-        private Material _PostProcessMaterialAccurate;
-
         [SerializeField]
         private Shader _PixelationShader;
-        private Material _PixelationMaterial;
-
         [SerializeField]
         private Shader _InterlacingShader;
+
+        private Material _UrpPostProcessMaterial;
+        private Material _PostProcessMaterial;
+        private Material _PostProcessMaterialAccurate;
+        private Material _PixelationMaterial;
         private Material _InterlacingMaterial;
         private RenderTexture _PreviousFrame;
 
-        private bool _IsFirstFrame = true;
+        void OnEnable()
+        {
+            InitMaterials();
+            UpdateValues();
+        }
 
         void Start()
         {
-            if (_PostProcessShader != null && _PostProcessShader.isSupported)
-            {
-                _PostProcessMaterial = new Material(_PostProcessShader);
-            }
-
-            if (_PixelationShader != null && _PixelationShader.isSupported)
-            {
-                _PixelationMaterial = new Material(_PixelationShader);
-            }
-
-            if (_PostProcessShaderAccurate != null && _PostProcessShaderAccurate.isSupported)
-            {
-                _PostProcessMaterialAccurate = new Material(_PostProcessShaderAccurate);
-            }
-
-            if (_InterlacingShader != null && _InterlacingShader.isSupported)
-            {
-                _InterlacingMaterial = new Material(_InterlacingShader);
-            }
-            else
-            {
-                _InterlacingSize = -1;
-            }
-
+            InitMaterials();
             UpdateValues();
         }
 
@@ -104,108 +125,133 @@ namespace PSXShaderKit
             UpdateValues();
         }
 
-        void UpdateValues()
+        void OnDisable()
+        {
+            if (_PreviousFrame != null)
+            {
+                RenderTexture.ReleaseTemporary(_PreviousFrame);
+                _PreviousFrame = null;
+            }
+        }
+
+        private void InitMaterials()
+        {
+            if (_UrpPostProcessShader == null)
+                _UrpPostProcessShader = Shader.Find("Hidden/PSX-PostProcess-URP");
+
+            if (_PostProcessShader == null)
+                _PostProcessShader = Shader.Find("Hidden/PSX-PostProcess");
+
+            if (_PostProcessShaderAccurate == null)
+                _PostProcessShaderAccurate = Shader.Find("Hidden/PSX-PostProcess-Accurate");
+
+            if (_PixelationShader == null)
+                _PixelationShader = Shader.Find("Hidden/PSX-Pixelation");
+
+            if (_InterlacingShader == null)
+                _InterlacingShader = Shader.Find("Hidden/PSX-Interlacing");
+
+            if (_UrpPostProcessShader != null && _UrpPostProcessMaterial == null)
+                _UrpPostProcessMaterial = new Material(_UrpPostProcessShader);
+
+            if (_PostProcessShader != null && _PostProcessMaterial == null)
+                _PostProcessMaterial = new Material(_PostProcessShader);
+
+            if (_PostProcessShaderAccurate != null && _PostProcessMaterialAccurate == null)
+                _PostProcessMaterialAccurate = new Material(_PostProcessShaderAccurate);
+
+            if (_PixelationShader != null && _PixelationMaterial == null)
+                _PixelationMaterial = new Material(_PixelationShader);
+
+            if (_InterlacingShader != null && _InterlacingMaterial == null)
+                _InterlacingMaterial = new Material(_InterlacingShader);
+        }
+
+        public void UpdateValues()
         {
             Shader.SetGlobalFloat("_PSX_ObjectDithering", _ColorEmulationMode == ColorEmulationMode.PerObject_Accurate ? 1 : 0);
         }
 
-        void OnDisable()
+        public Vector2 GetTargetResolution(int screenWidth, int screenHeight)
         {
-            _IsFirstFrame = true;
-        }
-
-        void ApplyPixelationEffect(RenderTexture source, RenderTexture destination)
-        {
-            if (_PixelationFactor >= 1.0f)
+            switch (_ResolutionMode)
             {
-                Graphics.Blit(source, destination);
-                return;
-            }
-
-            FilterMode sourceFilterMode = source.filterMode;
-            source.filterMode = FilterMode.Point;
-
-            _PixelationMaterial.SetFloat("_PixelationFactor", _PixelationFactor);
-            Graphics.Blit(source, destination, _PixelationMaterial);
-
-            source.filterMode = sourceFilterMode;
-        }
-
-        void ApplyDitheringEffect(RenderTexture source, RenderTexture destination)
-        {
-            switch (_ColorEmulationMode)
-            {
-                case ColorEmulationMode.Off:
-                case ColorEmulationMode.PerObject_Accurate:
-                    Graphics.Blit(source, destination);
-                    return;
-            }
-
-            switch (_ColorEmulationMode)
-            {
-                case ColorEmulationMode.Fullscreen_Customizable:
-                    _PostProcessMaterial.SetVector("_ColorResolution", _FullscreenColorDepth);
-                    _PostProcessMaterial.SetVector("_DitherResolution", _FullscreenDitherDepth);
-                    _PostProcessMaterial.SetFloat("_DitheringScale", _DitheringScale);
-                    switch (_DitheringMatrixSize)
+                case ResolutionMode.Preset:
+                    switch (_ResolutionPreset)
                     {
-                        case DitheringMatrixSize.Dither2x2:
-                            _PostProcessMaterial.SetFloat("_HighResDitherMatrix", 0);
-                            break;
-                        case DitheringMatrixSize.Dither4x4:
-                            _PostProcessMaterial.SetFloat("_HighResDitherMatrix", 0.5f);
-                            break;
-                        case DitheringMatrixSize.Dither4x4_PS1Pattern:
-                            _PostProcessMaterial.SetFloat("_HighResDitherMatrix", 1.0f);
-                            break;
+                        case ResolutionPreset.Res256x224:
+                            return new Vector2(256, 224);
+                        case ResolutionPreset.Res640x480:
+                            return new Vector2(640, 480);
+                        case ResolutionPreset.Res512x240:
+                            return new Vector2(512, 240);
+                        case ResolutionPreset.Res320x240:
+                        default:
+                            return new Vector2(320, 240);
                     }
-                    Graphics.Blit(source, destination, _PostProcessMaterial);
-                    break;
-                case ColorEmulationMode.Fullscreen_Accurate:
-                    _PostProcessMaterialAccurate.SetFloat("_DitheringScale", _DitheringScale);
-                    Graphics.Blit(source, destination, _PostProcessMaterialAccurate);
-                    break;
+
+                case ResolutionMode.Custom:
+                    return new Vector2(Mathf.Max(32, _CustomResolution.x), Mathf.Max(32, _CustomResolution.y));
+
+                case ResolutionMode.DownscaleFactor:
+                default:
+                    float factor = Mathf.Clamp(_PixelationFactor, 0.01f, 1.0f);
+                    return new Vector2(Mathf.Max(32, screenWidth * factor), Mathf.Max(32, screenHeight * factor));
             }
         }
 
-        void ApplyInterlacingEffect(RenderTexture source, RenderTexture destination)
+        public void UpdateMaterialProperties(Material material, MaterialPropertyBlock propertyBlock)
         {
-            if (_InterlacingSize <= 0)
-            {
-                Graphics.Blit(source, destination);
-                return;
-            }
+            int screenW = Screen.width > 0 ? Screen.width : 1920;
+            int screenH = Screen.height > 0 ? Screen.height : 1080;
+            Vector2 targetRes = GetTargetResolution(screenW, screenH);
 
-            _InterlacingMaterial.SetFloat("_InterlacedFrameIndex", Time.frameCount % 2);
-            _InterlacingMaterial.SetFloat("_InterlacingSize", _InterlacingSize);
-            _InterlacingMaterial.SetTexture("_PreviousFrame", _IsFirstFrame ? source : _PreviousFrame);
-            _IsFirstFrame = false;
+            propertyBlock.SetVector("_TargetResolution", new Vector4(targetRes.x, targetRes.y, 0, 0));
+            propertyBlock.SetFloat("_PixelationFactor", _PixelationFactor);
+            propertyBlock.SetInt("_ColorEmulationMode", (int)_ColorEmulationMode);
+            propertyBlock.SetVector("_ColorResolution", new Vector4(_FullscreenColorDepth.x, _FullscreenColorDepth.y, _FullscreenColorDepth.z, 0));
+            propertyBlock.SetVector("_DitherResolution", new Vector4(_FullscreenDitherDepth.x, _FullscreenDitherDepth.y, _FullscreenDitherDepth.z, 0));
 
-            Graphics.Blit(source, destination, _InterlacingMaterial);
+            float matrixValue = 1.0f;
+            if (_DitheringMatrixSize == DitheringMatrixSize.Dither2x2) matrixValue = 0.0f;
+            else if (_DitheringMatrixSize == DitheringMatrixSize.Dither4x4) matrixValue = 0.5f;
+            else if (_DitheringMatrixSize == DitheringMatrixSize.Dither4x4_PS1Pattern) matrixValue = 1.0f;
 
-            if (_PreviousFrame)
-            {
-                RenderTexture.ReleaseTemporary(_PreviousFrame);
-            }
-            _PreviousFrame = RenderTexture.GetTemporary(source.descriptor);
-            Graphics.Blit(source, _PreviousFrame);
-
-            RenderTexture.active = destination;
+            propertyBlock.SetFloat("_HighResDitherMatrix", matrixValue);
+            propertyBlock.SetFloat("_DitheringScale", _DitheringScale);
+            propertyBlock.SetFloat("_InterlacingEnabled", _InterlacingSize > 0 ? 1.0f : 0.0f);
+            propertyBlock.SetInt("_InterlacingSize", Mathf.Max(1, _InterlacingSize));
+            propertyBlock.SetFloat("_InterlacedFrameIndex", Time.frameCount % 2);
+            propertyBlock.SetFloat("_InterlacingDarkness", _InterlacingDarkness);
         }
 
+        // Fallback for Built-in Render Pipeline
         void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
-            RenderTexture pixelationRT = RenderTexture.GetTemporary(source.descriptor);
-            pixelationRT.filterMode = FilterMode.Point;
-            ApplyPixelationEffect(source, pixelationRT);
+            if (_UrpPostProcessMaterial != null)
+            {
+                MaterialPropertyBlock block = new MaterialPropertyBlock();
+                UpdateMaterialProperties(_UrpPostProcessMaterial, block);
+                // In built-in blit, set uniforms directly
+                Vector2 targetRes = GetTargetResolution(source.width, source.height);
+                _UrpPostProcessMaterial.SetVector("_TargetResolution", new Vector4(targetRes.x, targetRes.y, 0, 0));
+                _UrpPostProcessMaterial.SetFloat("_PixelationFactor", _PixelationFactor);
+                _UrpPostProcessMaterial.SetInt("_ColorEmulationMode", (int)_ColorEmulationMode);
+                _UrpPostProcessMaterial.SetVector("_ColorResolution", _FullscreenColorDepth);
+                _UrpPostProcessMaterial.SetVector("_DitherResolution", _FullscreenDitherDepth);
+                _UrpPostProcessMaterial.SetFloat("_HighResDitherMatrix", _DitheringMatrixSize == DitheringMatrixSize.Dither2x2 ? 0 : (_DitheringMatrixSize == DitheringMatrixSize.Dither4x4 ? 0.5f : 1.0f));
+                _UrpPostProcessMaterial.SetFloat("_DitheringScale", _DitheringScale);
+                _UrpPostProcessMaterial.SetFloat("_InterlacingEnabled", _InterlacingSize > 0 ? 1.0f : 0.0f);
+                _UrpPostProcessMaterial.SetInt("_InterlacingSize", Mathf.Max(1, _InterlacingSize));
+                _UrpPostProcessMaterial.SetFloat("_InterlacedFrameIndex", Time.frameCount % 2);
+                _UrpPostProcessMaterial.SetFloat("_InterlacingDarkness", _InterlacingDarkness);
 
-            RenderTexture ditheringRT = RenderTexture.GetTemporary(source.descriptor);
-            ditheringRT.filterMode = FilterMode.Point;
-            ApplyDitheringEffect(pixelationRT, ditheringRT);
-            RenderTexture.ReleaseTemporary(pixelationRT);
+                Graphics.Blit(source, destination, _UrpPostProcessMaterial);
+                return;
+            }
 
-            ApplyInterlacingEffect(ditheringRT, destination);
-            RenderTexture.ReleaseTemporary(ditheringRT);
+            // Legacy multi-pass fallback
+            Graphics.Blit(source, destination);
         }
     }
 }

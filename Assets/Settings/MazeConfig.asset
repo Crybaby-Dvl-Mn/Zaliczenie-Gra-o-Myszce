@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a19d3c843a08c54fbdc15c98fb4dbb3, type: 3}
+  m_Name: MazeConfig
+  m_EditorClassIdentifier: Assembly-CSharp::MazeGeneratorConfig
+  cellSize: 15
+  useRandomSeed: 0
+  seed: 42
+  criticalPathLength: 8
+  safeRoomCriticalDepthMin: 2
+  safeRoomCriticalDepthMax: 3
+  puzzleRoomsOnCriticalPath: 1
+  maxBranchDepth: 4
+  branchSpawnProbability: 0.6
+  maxTotalSafeRooms: 3
+  minDistanceBetweenSafeRooms: 3
+  keyRoom1Template: {fileID: 11400000, guid: 3369e062c977e194dac02d9ab3ad36e3, type: 2}
+  keyRoom2Template: {fileID: 11400000, guid: 08ba23278172e7c4a94b9e5504be5a21, type: 2}
+  safeRoomTemplate: {fileID: 11400000, guid: f6810c7b85da86a4e9d23ff3cadf044e, type: 2}
+  puzzleRoomTemplate: {fileID: 11400000, guid: 6b66addd871df3144b1423f053b6b6ef, type: 2}
+  deadEndTemplate: {fileID: 11400000, guid: 42eae652d9795284a844f547c1d1d469, type: 2}
+  normalRoomTemplates:
+  - {fileID: 11400000, guid: aa58eda8a8fb03d4f8a9b02c6e399588, type: 2}
+  - {fileID: 11400000, guid: 7b4d3a21d914cbd489fba39358a3729a, type: 2}
+  - {fileID: 11400000, guid: 0c4198f4e9426c5498175d6115a927ff, type: 2}
+  - {fileID: 11400000, guid: 5fe495b1ebd4fdc4d982947031a42642, type: 2}
+  - {fileID: 11400000, guid: b5c687be5f7d8c74eb6355dd28e83fdd, type: 2}
+  wallClosurePrefab: {fileID: 3494731889750746130, guid: ba0b0827ef18c7d41867504744d574fb, type: 3}

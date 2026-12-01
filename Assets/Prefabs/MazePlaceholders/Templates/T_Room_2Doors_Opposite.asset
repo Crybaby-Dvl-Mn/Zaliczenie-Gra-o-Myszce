@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7eb27ffb2bfe75c4f82e7baa8ba87d2c, type: 3}
+  m_Name: T_Room_2Doors_Opposite
+  m_EditorClassIdentifier: Assembly-CSharp::RoomTemplate
+  roomName: Room_2Doors_Opposite
+  tag: 0
+  prefab: {fileID: 5436028347978729955, guid: cf4fb8b04512e2e4aa21715293fe6684, type: 3}
+  ports:
+  - direction: 0
+    localOffset: {x: 0, y: 0, z: 0}
+  - direction: 2
+    localOffset: {x: 0, y: 0, z: 0}
+  allowedRotations: 000000005a000000

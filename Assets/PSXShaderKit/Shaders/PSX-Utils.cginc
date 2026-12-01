@@ -1,4 +1,4 @@
-﻿/*
+/*
 Shader Features
     -PSX_VERTEX_LIT
     -PSX_CUTOUT_VAL [float threshold]
@@ -65,6 +65,29 @@ fixed4 PSX_DitherColor(float4 color, int2 pixelPosition)
 }
 
 //Lighting
+#ifndef URP_LIGHTING_VARS
+#define URP_LIGHTING_VARS
+float4 _MainLightPosition;
+half4 _MainLightColor;
+#endif
+
+float3 SampleURPVertexLight(float4 viewpos, float3 viewN)
+{
+	float3 worldNormal = mul((float3x3)UNITY_MATRIX_I_V, viewN);
+	float3 lightDir = _MainLightPosition.xyz;
+	if (_MainLightPosition.w > 0.001)
+	{
+		float3 worldPos = mul(unity_ObjectToWorld, mul(UNITY_MATRIX_I_V, viewpos)).xyz;
+		lightDir = normalize(_MainLightPosition.xyz - worldPos);
+	}
+	float diff = max(0.0, dot(worldNormal, lightDir));
+	float3 direct = _MainLightColor.rgb * diff;
+	float3 ambient = unity_AmbientSky.rgb + glstate_lightmodel_ambient.rgb;
+	if (dot(ambient, float3(1, 1, 1)) < 0.01)
+		ambient = float3(0.25, 0.25, 0.25);
+	return direct + ambient;
+}
+
 float3 ShadeUnityVertexLightsFull(float4 viewpos, float3 viewN, int lightCount, bool spotLight)
 {
 	float3 lightColor = UNITY_LIGHTMODEL_AMBIENT.xyz;
@@ -89,6 +112,12 @@ float3 ShadeUnityVertexLightsFull(float4 viewpos, float3 viewN, int lightCount, 
 		float diff = max(0, dot(viewN, toLight));
 		lightColor += unity_LightColor[i].rgb * (diff * atten);
 	}
+
+	if (dot(lightColor, float3(1, 1, 1)) < 0.001)
+	{
+		lightColor = SampleURPVertexLight(viewpos, viewN);
+	}
+
 	return lightColor;
 }
 
@@ -117,6 +146,12 @@ float3 ShadePSXVertexLightsFull(float4 viewpos, float3 viewN, int lightCount, bo
 		float diff = max(0, dot(viewN, toLight));
 		lightColor += unity_LightColor[i].rgb * saturate(atten) * 0.25 * lerp(1, diff, _PSX_LightingNormalFactor);
 	}
+
+	if (dot(lightColor, float3(1, 1, 1)) < 0.001)
+	{
+		lightColor = SampleURPVertexLight(viewpos, viewN);
+	}
+
 	return lightColor;
 }
 
