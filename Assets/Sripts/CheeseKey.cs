@@ -156,6 +156,21 @@ public class CheeseKey : MonoBehaviour
             manager.CollectCheese(this);
         }
 
+        string cheeseLine;
+        switch (sourceRoomTag)
+        {
+            case RoomTag.KeyRoom1:
+                cheeseLine = "I've collected the green cheese...  [I]";
+                break;
+            case RoomTag.KeyRoom2:
+                cheeseLine = "I've collected the yellow cheese...  [I]";
+                break;
+            default:
+                cheeseLine = "I've collected a cheese...  [I]";
+                break;
+        }
+        PlayerMonologueUI.Show(cheeseLine, 3.0f);
+
         Destroy(gameObject);
     }
 }

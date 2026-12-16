@@ -40,6 +40,12 @@ public class RetroMainMenuUI : MonoBehaviour
 
     public bool IsMenuOrPauseActive => isInMainMenu || isLoading || isPaused;
 
+    private void Awake()
+    {
+        ResolveGameplayRefs();
+        SetGameplayFrozen(true);
+    }
+
     private void Start()
     {
         ResolveGameplayRefs();
@@ -238,15 +244,14 @@ public class RetroMainMenuUI : MonoBehaviour
         mainMenuPanel = CreateFullScreenBackdrop(canvasObj.transform, "MainMenuPanel", Color.black);
         BuildScanlines(mainMenuPanel.transform);
 
-        RectTransform box = CreateRetroBox(mainMenuPanel.transform, "MainMenuBox", new Vector2(680f, 520f));
-        CreateTitleText(box, gameTitle, 64f, new Color(0.96f, 0.77f, 0.25f, 1f), new Vector2(0f, 165f));
-        CreateSubtitleText(box, "ESCAPE THE BLIND STALKER", 20f, new Color(0.82f, 0.26f, 0.22f, 1f), new Vector2(0f, 102f));
+        RectTransform box = CreateRetroBox(mainMenuPanel.transform, "MainMenuBox", new Vector2(680f, 500f));
+        CreateTitleText(box, gameTitle, 66f, new Color(0.86f, 0.72f, 0.42f, 1f), new Vector2(0f, 155f));
 
-        CreateRetroButton(box, "PLAY", new Vector2(0f, 10f), new Vector2(320f, 58f), OnPlayClicked);
-        CreateRetroButton(box, "CONTROLS", new Vector2(0f, -66f), new Vector2(320f, 58f), () => OpenControls(false));
-        CreateRetroButton(box, "QUIT", new Vector2(0f, -142f), new Vector2(320f, 58f), QuitGame);
+        CreateRetroButton(box, "PLAY", new Vector2(0f, 25f), new Vector2(320f, 58f), OnPlayClicked);
+        CreateRetroButton(box, "CONTROLS", new Vector2(0f, -53f), new Vector2(320f, 58f), () => OpenControls(false));
+        CreateRetroButton(box, "QUIT", new Vector2(0f, -131f), new Vector2(320f, 58f), QuitGame);
 
-        CreateSubtitleText(box, "VER 0.1  //  PSX EDITION", 14f, new Color(0.55f, 0.55f, 0.58f, 1f), new Vector2(0f, -220f));
+        CreateSubtitleText(box, "CATACOMBS EDITION  //  VER 0.1", 14f, new Color(0.48f, 0.42f, 0.34f, 1f), new Vector2(0f, -210f));
 
         // 2. Ekran sterowania (Controls)
         controlsPanel = CreateFullScreenBackdrop(canvasObj.transform, "ControlsPanel", Color.black);
@@ -371,9 +376,9 @@ public class RetroMainMenuUI : MonoBehaviour
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.sizeDelta = size;
 
-        boxObj.GetComponent<Image>().color = new Color(0.06f, 0.06f, 0.09f, 0.96f);
+        boxObj.GetComponent<Image>().color = new Color(0.06f, 0.05f, 0.05f, 0.98f);
         Outline outline = boxObj.GetComponent<Outline>();
-        outline.effectColor = new Color(0.85f, 0.62f, 0.18f, 1f);
+        outline.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
         outline.effectDistance = new Vector2(3f, -3f);
 
         return rt;
@@ -430,17 +435,17 @@ public class RetroMainMenuUI : MonoBehaviour
         rt.sizeDelta = size;
 
         Image img = btnObj.GetComponent<Image>();
-        img.color = new Color(0.12f, 0.12f, 0.16f, 1f);
+        img.color = new Color(0.11f, 0.09f, 0.085f, 1f);
 
         Outline outline = btnObj.GetComponent<Outline>();
-        outline.effectColor = new Color(0.75f, 0.55f, 0.18f, 1f);
+        outline.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
         outline.effectDistance = new Vector2(2f, -2f);
 
         Button btn = btnObj.GetComponent<Button>();
         ColorBlock colors = btn.colors;
-        colors.normalColor = new Color(0.12f, 0.12f, 0.16f, 1f);
-        colors.highlightedColor = new Color(0.26f, 0.20f, 0.08f, 1f);
-        colors.pressedColor = new Color(0.36f, 0.27f, 0.10f, 1f);
+        colors.normalColor = new Color(0.11f, 0.09f, 0.085f, 1f);
+        colors.highlightedColor = new Color(0.36f, 0.09f, 0.09f, 1f);
+        colors.pressedColor = new Color(0.50f, 0.12f, 0.12f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
 

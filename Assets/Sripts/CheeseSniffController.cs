@@ -519,7 +519,7 @@ public class CheeseSniffController : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
 
-        sliderRoot = new GameObject("SniffSliderPanel", typeof(RectTransform), typeof(Image));
+        sliderRoot = new GameObject("SniffSliderPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
         sliderRoot.transform.SetParent(canvas.transform, false);
         RectTransform rootRt = sliderRoot.GetComponent<RectTransform>();
         rootRt.anchorMin = new Vector2(0.5f, 0f);
@@ -527,7 +527,10 @@ public class CheeseSniffController : MonoBehaviour
         rootRt.pivot = new Vector2(0.5f, 0f);
         rootRt.anchoredPosition = new Vector2(0f, 105f);
         rootRt.sizeDelta = new Vector2(360f, 44f);
-        sliderRoot.GetComponent<Image>().color = new Color(0.05f, 0.05f, 0.08f, 0.75f);
+        sliderRoot.GetComponent<Image>().color = new Color(0.08f, 0.07f, 0.065f, 0.90f);
+        Outline slOut = sliderRoot.GetComponent<Outline>();
+        slOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.95f);
+        slOut.effectDistance = new Vector2(2f, -2f);
 
         // Slider
         GameObject slObj = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
@@ -562,7 +565,7 @@ public class CheeseSniffController : MonoBehaviour
         fillRt.anchorMax = Vector2.one;
         fillRt.offsetMin = Vector2.zero;
         fillRt.offsetMax = Vector2.zero;
-        fillObj.GetComponent<Image>().color = new Color(0.95f, 0.85f, 0.2f, 1f);
+        fillObj.GetComponent<Image>().color = new Color(0.82f, 0.56f, 0.15f, 1f);
 
         chargeSlider = slObj.GetComponent<Slider>();
         chargeSlider.fillRect = fillRt;
@@ -584,7 +587,7 @@ public class CheeseSniffController : MonoBehaviour
         sliderLabel.text = "Sniffing for cheese...";
         sliderLabel.fontSize = 15f;
         sliderLabel.fontStyle = FontStyles.Bold;
-        sliderLabel.color = Color.white;
+        sliderLabel.color = new Color(0.92f, 0.85f, 0.68f, 1f);
         sliderLabel.alignment = TextAlignmentOptions.Center;
         sliderLabel.raycastTarget = false;
 

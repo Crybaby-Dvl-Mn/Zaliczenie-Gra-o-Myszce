@@ -366,9 +366,14 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         promptText.text = "Kliknij E aby podniesc";
         promptText.fontSize = 18f;
         promptText.fontStyle = FontStyles.Bold;
-        promptText.color = Color.white;
+        promptText.color = new Color(0.92f, 0.85f, 0.68f, 1f);
         promptText.alignment = TextAlignmentOptions.Center;
         promptText.raycastTarget = false;
+
+        Outline promptOut = promptObj.AddComponent<Outline>();
+        promptOut.effectColor = new Color(0f, 0f, 0f, 0.92f);
+        promptOut.effectDistance = new Vector2(1.5f, -1.5f);
+
         promptObj.SetActive(false);
     }
 

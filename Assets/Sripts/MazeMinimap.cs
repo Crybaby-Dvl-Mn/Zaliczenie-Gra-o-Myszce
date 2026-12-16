@@ -486,12 +486,12 @@ public class MazeMinimap : MonoBehaviour
         panelRect.sizeDelta = new Vector2(miniSize, miniSize);
 
         panelBg = panelObj.GetComponent<Image>();
-        panelBg.color = new Color(0.05f, 0.05f, 0.07f, 0.45f);
+        panelBg.color = new Color(0.06f, 0.055f, 0.05f, 0.68f);
         panelBg.raycastTarget = false;
 
         Outline panelOutline = panelObj.GetComponent<Outline>();
-        panelOutline.effectColor = new Color(1f, 1f, 1f, 0.25f);
-        panelOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        panelOutline.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.90f);
+        panelOutline.effectDistance = new Vector2(2f, -2f);
 
         // 2. Viewport z maska RectMask2D
         GameObject viewportObj = new GameObject("MapViewport", typeof(RectTransform), typeof(RectMask2D));
@@ -543,7 +543,7 @@ public class MazeMinimap : MonoBehaviour
         rt.anchoredPosition = Vector2.zero;
 
         Image bg = legendPanel.GetComponent<Image>();
-        bg.color = new Color(0.03f, 0.03f, 0.05f, 0.78f);
+        bg.color = new Color(0.05f, 0.045f, 0.04f, 0.90f);
         bg.raycastTarget = false;
 
         VerticalLayoutGroup vlg = legendPanel.AddComponent<VerticalLayoutGroup>();

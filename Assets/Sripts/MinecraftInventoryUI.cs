@@ -18,10 +18,10 @@ public class MinecraftInventoryUI : MonoBehaviour
     public float slotSize = 92f;
     public float slotSpacing = 8f;
 
-    [Header("Kolory tla slotow")]
-    public Color emptySlotColor = new Color(0.54f, 0.54f, 0.54f, 1f);
-    public Color keyRoom1SlotColor = new Color(0.28f, 0.68f, 0.30f, 1f);
-    public Color keyRoom2SlotColor = new Color(0.82f, 0.72f, 0.18f, 1f);
+    [Header("Kolory tla slotow (Katakumby)")]
+    public Color emptySlotColor = new Color(0.18f, 0.16f, 0.15f, 1f);
+    public Color keyRoom1SlotColor = new Color(0.22f, 0.52f, 0.24f, 1f);
+    public Color keyRoom2SlotColor = new Color(0.70f, 0.56f, 0.16f, 1f);
 
     private class SlotItemData
     {
@@ -541,10 +541,10 @@ public class MinecraftInventoryUI : MonoBehaviour
         inventoryPanelRect.localScale = Vector3.zero;
 
         Image panelBg = inventoryPanel.GetComponent<Image>();
-        panelBg.color = new Color(0.77f, 0.77f, 0.77f, 0.96f);
+        panelBg.color = new Color(0.11f, 0.10f, 0.095f, 0.96f);
 
         Outline panelOut = inventoryPanel.GetComponent<Outline>();
-        panelOut.effectColor = new Color(0.15f, 0.15f, 0.15f, 1f);
+        panelOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
         panelOut.effectDistance = new Vector2(3f, -3f);
 
         // Pasek zakladek u gory okna: [ Inventory ] [ Notebook (0) ]
@@ -711,7 +711,7 @@ public class MinecraftInventoryUI : MonoBehaviour
         labelTmp.text = labelText;
         labelTmp.fontSize = 18f;
         labelTmp.fontStyle = FontStyles.Bold;
-        labelTmp.color = new Color(0.14f, 0.14f, 0.14f, 1f);
+        labelTmp.color = new Color(0.92f, 0.85f, 0.68f, 1f);
         labelTmp.alignment = TextAlignmentOptions.Center;
         labelTmp.raycastTarget = false;
     }
@@ -910,7 +910,7 @@ public class MinecraftInventoryUI : MonoBehaviour
         notePageCounterText = counterObj.AddComponent<TextMeshProUGUI>();
         notePageCounterText.fontSize = 18f;
         notePageCounterText.fontStyle = FontStyles.Bold;
-        notePageCounterText.color = new Color(0.18f, 0.18f, 0.18f, 1f);
+        notePageCounterText.color = new Color(0.92f, 0.85f, 0.68f, 1f);
         notePageCounterText.alignment = TextAlignmentOptions.Center;
         notePageCounterText.raycastTarget = false;
 
@@ -974,8 +974,8 @@ public class MinecraftInventoryUI : MonoBehaviour
         if (slotsContainer != null) slotsContainer.SetActive(!showNotebook);
         if (notebookContainer != null) notebookContainer.SetActive(showNotebook);
 
-        Color activeBg = new Color(0.86f, 0.86f, 0.86f, 1f);
-        Color inactiveBg = new Color(0.56f, 0.56f, 0.56f, 1f);
+        Color activeBg = new Color(0.28f, 0.22f, 0.17f, 1f);
+        Color inactiveBg = new Color(0.14f, 0.12f, 0.11f, 1f);
 
         if (inventoryTabBg != null) inventoryTabBg.color = showNotebook ? inactiveBg : activeBg;
         if (notebookTabBg != null) notebookTabBg.color = showNotebook ? activeBg : inactiveBg;
@@ -1228,10 +1228,10 @@ public class MinecraftInventoryUI : MonoBehaviour
         iconButtonRect.sizeDelta = new Vector2(48f, 48f);
 
         Image btnBg = btnObj.GetComponent<Image>();
-        btnBg.color = new Color(0.18f, 0.18f, 0.20f, 0.92f);
+        btnBg.color = new Color(0.10f, 0.09f, 0.085f, 0.94f);
 
         Outline btnOut = btnObj.GetComponent<Outline>();
-        btnOut.effectColor = new Color(0.55f, 0.55f, 0.60f, 1f);
+        btnOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
         btnOut.effectDistance = new Vector2(2f, -2f);
 
         Button btn = btnObj.GetComponent<Button>();

@@ -164,6 +164,13 @@ public class CameraRig : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Time.deltaTime <= 0.00001f) return;
+
+        if (float.IsNaN(smoothedYaw) || float.IsInfinity(smoothedYaw)) { smoothedYaw = currentYaw; yawVelocity = 0f; }
+        if (float.IsNaN(smoothedPitch) || float.IsInfinity(smoothedPitch)) { smoothedPitch = currentPitch; pitchVelocity = 0f; }
+        if (float.IsNaN(fpsBlend) || float.IsInfinity(fpsBlend)) { fpsBlend = 0f; fpsBlendVelocity = 0f; }
+        if (float.IsNaN(currentCameraDist) || float.IsInfinity(currentCameraDist)) { currentCameraDist = tpsDistance; cameraDistVelocity = 0f; }
+
         if (isClimbing)
         {
             HandleClimbLook();

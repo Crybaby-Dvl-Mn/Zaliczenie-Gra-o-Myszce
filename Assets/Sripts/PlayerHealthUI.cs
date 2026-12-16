@@ -14,9 +14,9 @@ public class PlayerHealthUI : MonoBehaviour
     [Header("Wyglad segmentow")]
     public Vector2 barSize = new Vector2(270f, 32f);
     public float bottomOffset = 24f;
-    public Color activeSegmentColor = new Color(0.85f, 0.20f, 0.22f, 1f);
-    public Color lowHealthColor = new Color(0.95f, 0.12f, 0.12f, 1f);
-    public Color emptySegmentColor = new Color(0.16f, 0.16f, 0.18f, 0.85f);
+    public Color activeSegmentColor = new Color(0.68f, 0.08f, 0.09f, 1f);
+    public Color lowHealthColor = new Color(0.88f, 0.05f, 0.05f, 1f);
+    public Color emptySegmentColor = new Color(0.11f, 0.09f, 0.09f, 0.92f);
 
     private List<Image> segments = new List<Image>();
     private float[] flashTimers;
@@ -81,11 +81,11 @@ public class PlayerHealthUI : MonoBehaviour
         frameRt.sizeDelta = barSize;
 
         Image frameBg = frameObj.GetComponent<Image>();
-        frameBg.color = new Color(0.06f, 0.06f, 0.08f, 0.88f);
+        frameBg.color = new Color(0.08f, 0.07f, 0.065f, 0.94f);
         frameBg.raycastTarget = false;
 
         Outline frameOut = frameObj.GetComponent<Outline>();
-        frameOut.effectColor = new Color(0.32f, 0.32f, 0.36f, 0.9f);
+        frameOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.95f);
         frameOut.effectDistance = new Vector2(2f, -2f);
 
         // Kontener 3 segmentow
