@@ -52,15 +52,44 @@ public class CameraRig : MonoBehaviour
     public float bobHorizontalAmplitude = 0.05f;
     public float bobBlendSpeed = 6f;
 
+    [Header("Plynnosc kamery")]
+    [Tooltip("Czas wygladzenia obrotu myszka (mniejsza wartosc = ostrzej, 0.04 = plynnie bez laga)")]
+    public float lookSmoothTime = 0.04f;
+    [Tooltip("Czas wygladzenia sledzenia pozycji gracza (eliminuje mikro-drgania przy kucaniu)")]
+    public float pivotSmoothTime = 0.05f;
+    [Tooltip("Szybkie chowanie kamery przy zblizeniu do sciany")]
+    public float wallPullInTime = 0.04f;
+    [Tooltip("Miekki, powolny powrot kamery po odejsciu od sciany lub spod przeszkody")]
+    public float wallPullOutTime = 0.22f;
+    [Tooltip("Czas plynnego przejscia miedzy widokiem TPS a FPS")]
+    public float fpsTransitionSmoothTime = 0.20f;
+    [Tooltip("Szybkosc wygladzenia obrotu kamery w TPS")]
+    public float tpsRotationSmoothSpeed = 14f;
+
     [Header("Tryb wspinaczki")]
     public float climbLookLimit = 45f;
     public float climbTransitionSpeed = 15f;
 
-    public float CurrentYaw => currentYaw;
+    public float CurrentYaw => smoothedYaw;
     public bool IsFPSReady { get; private set; }
+    public bool ForceSniffFPS { get; set; }
+    public bool IsInventoryOpen { get; set; }
+    public bool IsFPSMode => isInSprintView || isCrouching || isClimbing || ForceSniffFPS;
 
     private float currentYaw;
     private float currentPitch = 20f;
+    private float smoothedYaw;
+    private float smoothedPitch = 20f;
+    private float yawVelocity;
+    private float pitchVelocity;
+
+    private Vector3 smoothedPivotPos;
+    private Vector3 pivotVelocity;
+    private float currentCameraDist;
+    private float cameraDistVelocity;
+    private float fpsBlend;
+    private float fpsBlendVelocity;
+    private Vector3 tpsPositionVelocity;
     private float transitionTimer;
     private bool isInSprintView;
     private bool isCrouching;
@@ -85,7 +114,11 @@ public class CameraRig : MonoBehaviour
         {
             playerController = player.GetComponent<PlayerController>();
             characterController = player.GetComponent<CharacterController>();
+            smoothedPivotPos = player.position + Vector3.up * tpsHeight;
         }
+        currentCameraDist = tpsDistance;
+        smoothedYaw = currentYaw;
+        smoothedPitch = currentPitch;
 
         if (cam == null)
             cam = GetComponent<Camera>();
@@ -93,7 +126,10 @@ public class CameraRig : MonoBehaviour
             cam = Camera.main;
 
         if (cam != null)
+        {
             cam.fieldOfView = fovTPS;
+            cam.nearClipPlane = 0.06f;
+        }
 
         bool needsRenderers = fadeRenderers == null || fadeRenderers.Length == 0;
         if (!needsRenderers)
@@ -146,12 +182,14 @@ public class CameraRig : MonoBehaviour
 
     void HandleMouseLook()
     {
+        if (IsInventoryOpen) return;
+
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
 
         currentYaw += mouseX;
 
-        if (isInSprintView || isCrouching)
+        if (isInSprintView)
         {
             currentPitch = 0f;
         }
@@ -159,6 +197,17 @@ public class CameraRig : MonoBehaviour
         {
             currentPitch -= mouseY;
             currentPitch = Mathf.Clamp(currentPitch, -50f, 50f);
+        }
+
+        if (lookSmoothTime > 0.001f)
+        {
+            smoothedYaw = Mathf.SmoothDampAngle(smoothedYaw, currentYaw, ref yawVelocity, lookSmoothTime);
+            smoothedPitch = Mathf.SmoothDamp(smoothedPitch, currentPitch, ref pitchVelocity, lookSmoothTime);
+        }
+        else
+        {
+            smoothedYaw = currentYaw;
+            smoothedPitch = currentPitch;
         }
     }
 
@@ -179,51 +228,60 @@ public class CameraRig : MonoBehaviour
             isInSprintView = false;
         }
 
-        bool useFPS = isInSprintView || isCrouching;
+        bool useFPS = isInSprintView || isCrouching || ForceSniffFPS;
+        fpsBlend = Mathf.SmoothDamp(fpsBlend, useFPS ? 1f : 0f, ref fpsBlendVelocity, fpsTransitionSmoothTime);
 
-        if (useFPS)
+        // 1. Wyliczenie pozycji i rotacji TPS (z asymetrycznym unikaniem scian)
+        Vector3 rawPivot = player != null ? player.position + Vector3.up * tpsHeight : transform.position;
+        smoothedPivotPos = Vector3.SmoothDamp(smoothedPivotPos, rawPivot, ref pivotVelocity, pivotSmoothTime);
+
+        Quaternion orbitRot = Quaternion.Euler(smoothedPitch, smoothedYaw, 0f);
+        Vector3 dir = orbitRot * new Vector3(0f, 0f, -1f);
+
+        float targetDist = tpsDistance;
+        RaycastHit[] hits = Physics.SphereCastAll(smoothedPivotPos, cameraCollisionRadius, dir, tpsDistance, collisionMask, QueryTriggerInteraction.Ignore);
+        float closestValidDist = float.MaxValue;
+
+        for (int i = 0; i < hits.Length; i++)
         {
-            Vector3 anchorPos = GetAnchorPosition();
-            transform.position = Vector3.Lerp(transform.position, anchorPos, transitionSpeed * Time.deltaTime);
-            transform.rotation = Quaternion.Euler(0f, currentYaw, 0f);
+            Collider col = hits[i].collider;
+            if (col == null) continue;
+            // Ignoruj samego gracza oraz przedmioty do podnoszenia (CheeseKey)
+            if (player != null && (col.transform == player || col.transform.IsChildOf(player))) continue;
+            if (col.GetComponent<CheeseKey>() != null || col.GetComponentInParent<CheeseKey>() != null) continue;
 
-            IsFPSReady = Vector3.Distance(transform.position, anchorPos) <= anchorArriveThreshold;
-        }
-        else
-        {
-            // TPS z unikaniem scian
-            Quaternion orbitRot = Quaternion.Euler(currentPitch, currentYaw, 0f);
-            Vector3 offset = orbitRot * new Vector3(0f, 0f, -tpsDistance);
-
-            // Punkt zaczepienia: nad graczem (np. klatka piersiowa/glowa)
-            Vector3 pivot = player != null ? player.position + Vector3.up * tpsHeight : transform.position;
-
-            // Docelowa pozycja kamery (bez kolizji)
-            Vector3 desiredPos = pivot + offset;
-
-            // Sprawdz, czy miedzy pivotem a desiredPos jest sciana
-            Vector3 dir = (desiredPos - pivot).normalized;
-            float dist = Vector3.Distance(pivot, desiredPos);
-
-            Vector3 finalPos = desiredPos;
-
-            // SphereCast - wykrywa sciany po drodze
-            if (Physics.SphereCast(pivot, cameraCollisionRadius, dir, out RaycastHit hit, dist, collisionMask, QueryTriggerInteraction.Ignore))
+            if (hits[i].distance < closestValidDist)
             {
-                // Kamera zatrzymuje sie przed sciana
-                float safeDist = Mathf.Max(hit.distance - collisionMargin, minCameraDistance);
-                finalPos = pivot + dir * safeDist;
+                closestValidDist = hits[i].distance;
             }
-
-            // Plynne przyblizanie do finalPos
-            transform.position = Vector3.Lerp(transform.position, finalPos, transitionSpeed * 2f * Time.deltaTime);
-
-            // Rotacja: patrz na pivot
-            Quaternion lookRot = Quaternion.LookRotation(pivot - transform.position);
-            transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 10f * Time.deltaTime);
-
-            IsFPSReady = false;
         }
+
+        if (closestValidDist < float.MaxValue)
+        {
+            targetDist = Mathf.Clamp(closestValidDist - collisionMargin, minCameraDistance, tpsDistance);
+        }
+
+        // Szybkie chowanie przed sciana, ale powolny i miekki powrot po odejsciu od niej
+        float distSmoothTime = (targetDist < currentCameraDist) ? wallPullInTime : wallPullOutTime;
+        currentCameraDist = Mathf.SmoothDamp(currentCameraDist, targetDist, ref cameraDistVelocity, distSmoothTime);
+
+        Vector3 tpsPos = smoothedPivotPos + dir * currentCameraDist;
+        Vector3 lookTarget = smoothedPivotPos - tpsPos;
+        Quaternion tpsRot = lookTarget.sqrMagnitude > 0.001f
+            ? Quaternion.LookRotation(lookTarget)
+            : orbitRot;
+
+        // 2. Wyliczenie pozycji i rotacji FPS
+        Vector3 fpsPos = GetAnchorPosition();
+        float targetFpsPitch = (isCrouching || ForceSniffFPS) ? smoothedPitch : 0f;
+        Quaternion fpsRot = Quaternion.Euler(targetFpsPitch, smoothedYaw, 0f);
+
+        // 3. Plynne mieszanie (Blend) miedzy TPS a FPS - brak skokow przy scianach i niskich framugach
+        transform.position = Vector3.Lerp(tpsPos, fpsPos, fpsBlend);
+        Quaternion desiredRot = Quaternion.Slerp(tpsRot, fpsRot, fpsBlend);
+        transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, tpsRotationSmoothSpeed * Time.deltaTime);
+
+        IsFPSReady = useFPS && Vector3.Distance(transform.position, fpsPos) <= anchorArriveThreshold;
     }
 
     Vector3 GetAnchorPosition()
@@ -237,7 +295,66 @@ public class CameraRig : MonoBehaviour
         Vector3 basePos = cameraSprintAnchor.position;
         float newY = player.position.y + (characterController.height * anchorHeightRatio) + anchorHeightOffset;
 
-        return new Vector3(basePos.x, newY, basePos.z);
+        Vector3 centerHeadPos = new Vector3(player.position.x, newY, player.position.z);
+        Vector3 fpsPos = new Vector3(basePos.x, newY, basePos.z);
+
+        const float fpsCollisionRadius = 0.16f;
+        Vector3 toAnchor = fpsPos - centerHeadPos;
+        float dist = toAnchor.magnitude;
+
+        if (dist > 0.005f)
+        {
+            RaycastHit[] hits = Physics.SphereCastAll(
+                centerHeadPos,
+                fpsCollisionRadius,
+                toAnchor / dist,
+                dist,
+                collisionMask,
+                QueryTriggerInteraction.Ignore);
+
+            float closestDist = dist;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (IsIgnoredCameraCollider(col)) continue;
+                if (hits[i].distance < closestDist)
+                {
+                    closestDist = hits[i].distance;
+                }
+            }
+
+            if (closestDist < dist)
+            {
+                fpsPos = centerHeadPos + (toAnchor / dist) * Mathf.Max(0f, closestDist - 0.03f);
+            }
+        }
+
+        // Dodatkowe wypchniecie, jesli brzeg kapsuły FPS zahacza o filar lub sciane
+        Collider[] overlaps = Physics.OverlapSphere(fpsPos, fpsCollisionRadius, collisionMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < overlaps.Length; i++)
+        {
+            Collider col = overlaps[i];
+            if (IsIgnoredCameraCollider(col)) continue;
+
+            Vector3 closestPt = col.ClosestPoint(fpsPos);
+            Vector3 push = fpsPos - closestPt;
+            float pushMag = push.magnitude;
+            if (pushMag > 0.0001f && pushMag < fpsCollisionRadius)
+            {
+                fpsPos += (push / pushMag) * (fpsCollisionRadius - pushMag);
+            }
+        }
+
+        return fpsPos;
+    }
+
+    private bool IsIgnoredCameraCollider(Collider col)
+    {
+        if (col == null) return true;
+        if (player != null && (col.transform == player || col.transform.IsChildOf(player))) return true;
+        if (col.GetComponent<CheeseKey>() != null || col.GetComponentInParent<CheeseKey>() != null) return true;
+        if (col.GetComponent<WallNote>() != null || col.GetComponentInParent<WallNote>() != null) return true;
+        return false;
     }
 
     void HandleFOV()
@@ -257,6 +374,20 @@ public class CameraRig : MonoBehaviour
     public void ExitClimbMode()
     {
         isClimbing = false;
+    }
+
+    /// <summary>
+    /// Ustawia poczatkowy kat kamery (np. przy spawnie gracza w KeyRoom_1).
+    /// </summary>
+    public void SetYaw(float yaw)
+    {
+        currentYaw = yaw;
+        smoothedYaw = yaw;
+        yawVelocity = 0f;
+        if (player != null)
+        {
+            smoothedPivotPos = player.position + Vector3.up * tpsHeight;
+        }
     }
 
     void HandleClimbLook()

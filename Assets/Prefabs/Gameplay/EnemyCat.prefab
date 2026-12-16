@@ -157,7 +157,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0bfd828e1376b94bb1a9cc6e91f523c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAttack
-  attackRange: 2
+  attackRange: 2.8
   attackDamage: 25
   attackCooldown: 1.5
   attackStunDuration: 2.5
@@ -227,10 +227,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4cdce4fe05c950d47b4fae484c868709, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyTeleporter
-  teleportTriggerDistance: 35
-  teleportMinDistance: 18
-  teleportMaxDistance: 25
-  teleportSafetyDistance: 15
+  teleportTriggerDistance: 60
+  teleportMinDistance: 25
+  teleportMaxDistance: 40
+  teleportSafetyDistance: 22
   cameraFovAngle: 70
   cameraSightRange: 60
   maxAttempts: 10

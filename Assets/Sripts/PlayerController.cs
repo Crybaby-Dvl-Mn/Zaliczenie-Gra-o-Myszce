@@ -22,8 +22,27 @@ public class PlayerController : MonoBehaviour
     public float acceleration = 8f;
     public float rotationSpeed = 10f;
 
+    [Header("Automatyczny obrót do kamery")]
+    [Tooltip("Kąt różnicy między przodem gracza a kamerą, po przekroczeniu którego postać obraca się do kamery")]
+    public float autoTurnAngleThreshold = 60f;
+    [Tooltip("Szybkość automatycznego obrotu do kamery")]
+    public float autoTurnSpeed = 6f;
+
     [Header("Start sprintu")]
     public float sprintSpinUpTime = 0.5f;
+
+    [Header("Wślizg (Sprint -> Kucanie)")]
+    [Tooltip("Czas trwania wślizgu i wytracania pędu (s)")]
+    public float slideDuration = 0.75f;
+    [Tooltip("Początkowa prędkość impulsu wślizgu")]
+    public float slideInitialSpeed = 7.2f;
+    [Tooltip("Minimalna prędkość pozioma wymagana do rozpoczęcia wślizgu")]
+    public float minSlideTriggerSpeed = 3.6f;
+    [Tooltip("Wpływ sterowania WASD podczas wślizgu (0 = brak, 1 = pełny)")]
+    [Range(0f, 1f)]
+    public float slideSteerFactor = 0.25f;
+    [Tooltip("Minimalny odstęp czasu między kolejnymi wślizgami")]
+    public float slideCooldown = 0.6f;
 
     [Header("Wysokości CharacterControllera")]
     public float sprintHeight = 1.7f;
@@ -51,9 +70,31 @@ public class PlayerController : MonoBehaviour
     private Vector3 standCenter;
 
     private bool forcedCrouch;
+    private bool isAutoTurningToCamera;
+    private bool isSniffing;
+    private bool isSliding;
+    private float slideTimer;
+    private float slideCooldownTimer;
+    private Vector3 slideDirection;
 
     public bool IsSprintActive => isSprinting;
     public bool IsCrouching => isCrouching; // TYLKO isCrouching, bez forcedCrouch
+    public bool IsSniffing => isSniffing;
+    public bool IsSliding => isSliding;
+
+    public void SetSniffing(bool sniffing)
+    {
+        isSniffing = sniffing;
+        if (sniffing)
+        {
+            isSprinting = false;
+            isSliding = false;
+            slideTimer = 0f;
+            sprintSpinUpTimer = 0f;
+            currentVelocity.x = 0f;
+            currentVelocity.z = 0f;
+        }
+    }
 
     void Awake()
     {
@@ -71,6 +112,23 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (isSniffing)
+        {
+            // Podczas wachania gracz nie moze sie ruszac ani sprintowac, utrzymujemy tylko grawitacje
+            if (!controller.isGrounded)
+                currentVelocity.y += Physics.gravity.y * Time.deltaTime;
+            else
+                currentVelocity.y = -1f;
+
+            currentVelocity.x = 0f;
+            currentVelocity.z = 0f;
+            controller.Move(currentVelocity * Time.deltaTime);
+            return;
+        }
+
+        if (slideCooldownTimer > 0f)
+            slideCooldownTimer -= Time.deltaTime;
+
         HandleMovement();
         HandleSprintState();
         HandleCrouchState();
@@ -131,19 +189,73 @@ public class PlayerController : MonoBehaviour
             moveDir += right * h * strafeSpeed;
         }
 
-        Vector3 targetVel = moveDir.magnitude > 0.01f
-            ? Vector3.ClampMagnitude(moveDir, Mathf.Max(forwardSpeed, strafeSpeed, backwardSpeed))
-            : Vector3.zero;
+        if (isSliding)
+        {
+            slideTimer -= Time.deltaTime;
+            if (slideTimer <= 0f)
+            {
+                isSliding = false;
+            }
+            else
+            {
+                float progress = 1f - Mathf.Clamp01(slideTimer / Mathf.Max(0.01f, slideDuration));
+                float startSpeed = Mathf.Max(slideInitialSpeed, sprintForward);
+                float currentSlideSpeed = Mathf.SmoothStep(startSpeed, crouchForward, progress);
 
-        Vector3 horizontalVel = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        horizontalVel = Vector3.Lerp(horizontalVel, targetVel, acceleration * Time.deltaTime);
-        currentVelocity.x = horizontalVel.x;
-        currentVelocity.z = horizontalVel.z;
+                Vector3 steerInput = forward * v + right * h;
+                if (steerInput.sqrMagnitude > 0.01f && slideSteerFactor > 0f)
+                {
+                    slideDirection = Vector3.Slerp(slideDirection, steerInput.normalized, slideSteerFactor * 3f * Time.deltaTime).normalized;
+                }
+
+                Vector3 slideVel = slideDirection * currentSlideSpeed;
+                currentVelocity.x = slideVel.x;
+                currentVelocity.z = slideVel.z;
+            }
+        }
+
+        if (!isSliding)
+        {
+            Vector3 targetVel = moveDir.magnitude > 0.01f
+                ? Vector3.ClampMagnitude(moveDir, Mathf.Max(forwardSpeed, strafeSpeed, backwardSpeed))
+                : Vector3.zero;
+
+            Vector3 horizontalVel = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+            horizontalVel = Vector3.Lerp(horizontalVel, targetVel, acceleration * Time.deltaTime);
+            currentVelocity.x = horizontalVel.x;
+            currentVelocity.z = horizontalVel.z;
+        }
 
         Vector3 lookDir = Vector3.zero;
-        if (Mathf.Abs(h) > 0.01f || v > 0.01f)
+        if (isCrouching || forcedCrouch)
+        {
+            // Podczas kucania model gracza zawsze obraca sie plynnie za kamera
+            lookDir = forward;
+            isAutoTurningToCamera = false;
+        }
+        else if (Mathf.Abs(h) > 0.01f || v > 0.01f)
         {
             lookDir = forward * Mathf.Max(v, 0f) + right * h;
+            isAutoTurningToCamera = false;
+        }
+        else
+        {
+            // Gdy stoimy lub cofamy (S), sprawdzamy roznice kata wzgledem kamery
+            float angleDiff = Vector3.Angle(transform.forward, forward);
+            if (angleDiff >= autoTurnAngleThreshold)
+            {
+                isAutoTurningToCamera = true;
+            }
+            else if (angleDiff <= 2f)
+            {
+                isAutoTurningToCamera = false;
+            }
+
+            if (isAutoTurningToCamera)
+            {
+                Quaternion targetCamRot = Quaternion.LookRotation(forward);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetCamRot, autoTurnSpeed * Time.deltaTime);
+            }
         }
 
         if (lookDir.magnitude > 0.1f)
@@ -203,6 +315,20 @@ public class PlayerController : MonoBehaviour
 
         if (crouchHeld && !isCrouching)
         {
+            Vector3 horizVel = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+            if ((isSprinting || horizVel.magnitude >= minSlideTriggerSpeed)
+                && slideCooldownTimer <= 0f
+                && horizVel.sqrMagnitude > 0.01f)
+            {
+                isSliding = true;
+                slideTimer = slideDuration;
+                slideCooldownTimer = slideCooldown;
+                slideDirection = horizVel.normalized;
+                float boostSpeed = Mathf.Max(slideInitialSpeed, horizVel.magnitude * 1.15f);
+                currentVelocity.x = slideDirection.x * boostSpeed;
+                currentVelocity.z = slideDirection.z * boostSpeed;
+            }
+
             isCrouching = true;
             isSprinting = false;
             sprintSpinUpTimer = 0f;
@@ -210,6 +336,8 @@ public class PlayerController : MonoBehaviour
         else if (!crouchHeld && isCrouching)
         {
             isCrouching = false;
+            isSliding = false;
+            slideTimer = 0f;
         }
     }
 
@@ -225,6 +353,8 @@ public class PlayerController : MonoBehaviour
             {
                 forcedCrouch = false;
                 isCrouching = false;
+                isSliding = false;
+                slideTimer = 0f;
             }
         }
         else

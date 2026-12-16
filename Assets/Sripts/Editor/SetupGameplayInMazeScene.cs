@@ -67,7 +67,7 @@ public static class SetupGameplayInMazeScene
             {
                 if (kvp.Value.template != null && kvp.Value.template.tag == RoomTag.KeyRoom1)
                 {
-                    playerSpawnPos = kvp.Value.GetWorldPosition(cellSize) + Vector3.up * 0.5f;
+                    playerSpawnPos = kvp.Value.GetWorldPosition(cellSize) + new Vector3(-5.5f, 1.1f, 0f);
                 }
                 else if (kvp.Value.template != null && (kvp.Value.template.tag == RoomTag.PuzzleRoom || kvp.Value.template.tag == RoomTag.KeyRoom2))
                 {
@@ -160,7 +160,7 @@ public static class SetupGameplayInMazeScene
             }
         }
 
-        // Polaczenie paska zdrowia
+        // Polaczenie paska zdrowia i minimapy
         if (clonedPlayer != null && clonedHUD != null)
         {
             PlayerHealth health = clonedPlayer.GetComponent<PlayerHealth>();
@@ -171,6 +171,31 @@ public static class SetupGameplayInMazeScene
                 {
                     health.healthBarObject = healthbarTransform.gameObject;
                 }
+            }
+
+            if (clonedHUD.GetComponent<MazeMinimap>() == null)
+            {
+                clonedHUD.AddComponent<MazeMinimap>();
+            }
+            if (clonedHUD.GetComponent<CheeseManager>() == null)
+            {
+                clonedHUD.AddComponent<CheeseManager>();
+            }
+            if (clonedHUD.GetComponent<CrosshairAndInteractionUI>() == null)
+            {
+                clonedHUD.AddComponent<CrosshairAndInteractionUI>();
+            }
+            if (clonedHUD.GetComponent<CheeseSniffController>() == null)
+            {
+                clonedHUD.AddComponent<CheeseSniffController>();
+            }
+            if (clonedHUD.GetComponent<MinecraftInventoryUI>() == null)
+            {
+                clonedHUD.AddComponent<MinecraftInventoryUI>();
+            }
+            if (clonedHUD.GetComponent<PlayerHealthUI>() == null)
+            {
+                clonedHUD.AddComponent<PlayerHealthUI>();
             }
         }
 

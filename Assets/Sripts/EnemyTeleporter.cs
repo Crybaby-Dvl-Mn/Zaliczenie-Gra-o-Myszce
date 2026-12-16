@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -6,78 +7,138 @@ public class EnemyTeleporter : MonoBehaviour
 {
     [Header("Teleportacja")]
     [Tooltip("Jesli przeciwnik jest dalej niz to od gracza - teleportuj")]
-    public float teleportTriggerDistance = 35f;
+    public float teleportTriggerDistance = 60f;
     [Tooltip("Na jaka odleglosc od gracza teleportowac (min)")]
-    public float teleportMinDistance = 18f;
+    public float teleportMinDistance = 25f;
     [Tooltip("Na jaka odleglosc od gracza teleportowac (max)")]
-    public float teleportMaxDistance = 25f;
+    public float teleportMaxDistance = 40f;
     [Tooltip("Minimalna odleglosc od gracza, zeby nie pojawil sie tuz obok")]
-    public float teleportSafetyDistance = 15f;
+    public float teleportSafetyDistance = 22f;
 
-    [Header("Widocznosc")]
-    [Tooltip("Kat stozka widzenia kamery, w ktorym przeciwnik nie moze sie pojawic")]
-    public float cameraFovAngle = 70f;
-    [Tooltip("Zasieg widzenia kamery (raycast)")]
-    public float cameraSightRange = 60f;
+    [Header("Widocznosc i bezpieczenstwo")]
+    [Tooltip("Dodatkowy kat zapasu poza kadrem kamery (w stopniach)")]
+    public float extraVisibilityMarginAngle = 15f;
+    [Tooltip("Wysokosc modelu kota do testow widocznosci (stopy, tulow, glowa)")]
+    public float enemyHeight = 5.4f;
+    [Tooltip("Czy blokowac teleportacje podczas aktywnego poscigu")]
+    public bool dontTeleportDuringChase = true;
 
-    [Header("Proby")]
-    public int maxAttempts = 10;
+    [Header("Proby i Cooldown")]
+    public int maxAttempts = 15;
+    public float attemptCooldown = 1.5f;
 
     [Header("Debug")]
     public bool debugLogs = false;
 
     private Transform player;
     private Camera playerCamera;
+    private CameraRig cameraRig;
     private NavMeshAgent agent;
+    private EnemyStalker stalker;
+
+    private List<ForbiddenZone> forbiddenZones = new List<ForbiddenZone>();
+    private List<MazeExclusionZone> exclusionZones = new List<MazeExclusionZone>();
+    private float nextAttemptTime = 0f;
 
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
+        stalker = GetComponent<EnemyStalker>();
 
         var playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
         {
             player = playerObj.transform;
-            playerCamera = Camera.main;
         }
+
+        cameraRig = FindFirstObjectByType<CameraRig>();
+        if (cameraRig != null && cameraRig.cam != null)
+            playerCamera = cameraRig.cam;
+        else
+            playerCamera = Camera.main;
+
+        RefreshZones();
+    }
+
+    public void RefreshZones()
+    {
+        forbiddenZones.Clear();
+        forbiddenZones.AddRange(FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None));
+
+        exclusionZones.Clear();
+        exclusionZones.AddRange(FindObjectsByType<MazeExclusionZone>(FindObjectsSortMode.None));
     }
 
     void Update()
     {
         if (player == null) return;
+        if (Time.time < nextAttemptTime) return;
+
+        if (dontTeleportDuringChase && stalker != null &&
+            (stalker.CurrentState == EnemyStalker.State.Chase || stalker.CurrentState == EnemyStalker.State.ChaseWindup))
+        {
+            return;
+        }
 
         float dist = Vector3.Distance(transform.position, player.position);
         if (dist > teleportTriggerDistance)
         {
+            nextAttemptTime = Time.time + attemptCooldown;
+
+            // Kot nie moze zniknac na oczach gracza
+            if (IsPositionVisibleToPlayer(transform.position))
+            {
+                if (debugLogs)
+                    Debug.Log("[Teleporter] Kot jest aktualnie widoczny dla gracza - nie znika.");
+                return;
+            }
+
             TryTeleport();
         }
     }
 
     void TryTeleport()
     {
+        if (forbiddenZones.Count == 0 && exclusionZones.Count == 0)
+            RefreshZones();
+
         for (int i = 0; i < maxAttempts; i++)
         {
             Vector3 candidate = PickCandidate();
-
             if (candidate == Vector3.zero) continue;
-            if (Vector3.Distance(candidate, player.position) < teleportSafetyDistance) continue;
-            if (IsVisibleToPlayer(candidate)) continue;
-            if (IsCandidateInForbiddenZone(candidate)) continue;
 
-            if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3f, NavMesh.AllAreas))
-            {
-                Teleport(hit.position);
-                return;
-            }
+            // 1. Najpierw przyciagnij do NavMesh, zeby testowac ostateczna pozycje
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+                continue;
+
+            Vector3 finalPos = hit.position;
+
+            // 2. Bezpieczny dystans od gracza
+            if (Vector3.Distance(finalPos, player.position) < teleportSafetyDistance)
+                continue;
+
+            // 3. Strefy zakazane (SafeRoom) i strefa tutoriala
+            if (IsCandidateInForbiddenZone(finalPos) || IsCandidateInExclusionZone(finalPos))
+                continue;
+
+            // 4. Pelny test widocznosci (Frustum + 3 wysokosci kota)
+            if (IsPositionVisibleToPlayer(finalPos))
+                continue;
+
+            // 5. Upewnij sie, ze z nowego miejsca da sie dojsc do gracza po NavMeshu
+            if (!HasPathTowardPlayer(finalPos))
+                continue;
+
+            Teleport(finalPos);
+            return;
         }
 
         if (debugLogs)
-            Debug.Log("[Teleporter] Nie udalo sie znalezc miejsca - zostaje na miejscu");
+            Debug.Log("[Teleporter] Nie udalo sie znalezc bezpiecznego, niewidocznego miejsca - zostaje na miejscu.");
     }
 
     Vector3 PickCandidate()
     {
-        // Losowy kierunek i odleglosc od gracza
         float angle = Random.value * Mathf.PI * 2f;
         float dist = Random.Range(teleportMinDistance, teleportMaxDistance);
 
@@ -87,45 +148,112 @@ public class EnemyTeleporter : MonoBehaviour
 
     bool IsCandidateInForbiddenZone(Vector3 pos)
     {
-        ForbiddenZone[] zones = FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None);
-        foreach (var z in zones)
+        for (int i = 0; i < forbiddenZones.Count; i++)
         {
-            if (z != null && z.ContainsPoint(pos)) return true;
+            if (forbiddenZones[i] != null && forbiddenZones[i].ContainsPoint(pos))
+                return true;
         }
         return false;
     }
 
-    bool IsVisibleToPlayer(Vector3 pos)
+    bool IsCandidateInExclusionZone(Vector3 pos)
     {
-        if (playerCamera == null) return false;
+        for (int i = 0; i < exclusionZones.Count; i++)
+        {
+            if (exclusionZones[i] != null && exclusionZones[i].gameObject.activeInHierarchy &&
+                exclusionZones[i].OverlapsRoom(pos, 3f))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool IsPositionVisibleToPlayer(Vector3 pos)
+    {
+        if (playerCamera == null)
+        {
+            playerCamera = Camera.main;
+            if (playerCamera == null) return false;
+        }
 
         Vector3 camPos = playerCamera.transform.position;
         Vector3 camForward = playerCamera.transform.forward;
 
-        // Wektor od kamery do pozycji
-        Vector3 toPos = pos - camPos;
+        // Sprawdzamy, czy cala sylwetka kota (~2.8m x 5.4m x 2.8m) miesci sie w kadrze kamery (Frustum)
+        Bounds enemyBounds = new Bounds(pos + Vector3.up * (enemyHeight * 0.5f), new Vector3(2.8f, enemyHeight, 2.8f));
+        Plane[] planes = GeometryUtility.CalculateFrustumPlanes(playerCamera);
+        bool inFrustum = GeometryUtility.TestPlanesAABB(planes, enemyBounds);
 
-        // Sprawdz kat w stozku widzenia
-        float angle = Vector3.Angle(camForward, toPos);
-        if (angle > cameraFovAngle * 0.5f) return false; // poza stozkiem - niewidoczny
+        // Dodatkowy zapas katowy, zeby nie pojawial sie tuz na krawedzi ekranu
+        Vector3 toCenter = (pos + Vector3.up * (enemyHeight * 0.5f)) - camPos;
+        float halfHorizontalFov = Camera.VerticalToHorizontalFieldOfView(playerCamera.fieldOfView, playerCamera.aspect) * 0.5f;
+        bool inMarginAngle = Vector3.Angle(camForward, toCenter) <= (halfHorizontalFov + extraVisibilityMarginAngle);
 
-        // Raycast - czy nic nie zaslania
-        if (Physics.Raycast(camPos, toPos.normalized, out RaycastHit hit, toPos.magnitude))
+        if (!inFrustum && !inMarginAngle)
+            return false; // Poza kadrem kamery - niewidoczny
+
+        // Test 3 wysokosci kota: stopy, tulow, glowa - jesli choc jeden punkt nie jest zasloniety sciana, kot bylby widoczny
+        float[] checkHeights = new float[] { 0.6f, enemyHeight * 0.5f, enemyHeight * 0.9f };
+        for (int i = 0; i < checkHeights.Length; i++)
         {
-            // Jesli trafil cos innego niz grunt - zasloniete
-            if (hit.collider.gameObject != gameObject && hit.collider.gameObject.layer != LayerMask.NameToLayer("Ground"))
-                return false;
+            Vector3 targetPoint = pos + Vector3.up * checkHeights[i];
+            Vector3 dir = targetPoint - camPos;
+            float dist = dir.magnitude;
+
+            if (dist < 0.1f) return true;
+
+            RaycastHit[] hits = Physics.RaycastAll(camPos, dir.normalized, dist, ~0, QueryTriggerInteraction.Ignore);
+            bool blockedByWall = false;
+
+            for (int h = 0; h < hits.Length; h++)
+            {
+                Collider col = hits[h].collider;
+                if (col == null) continue;
+                // Ignoruj samego kota i gracza
+                if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                if (player != null && (col.transform == player || col.transform.IsChildOf(player))) continue;
+
+                // Trafiono sciane lub przeszkode przed punktem docelowym -> ten punkt jest zasloniety
+                blockedByWall = true;
+                break;
+            }
+
+            if (!blockedByWall)
+            {
+                // Przynajmniej jedna czesc kota bylaby widoczna bez przeszkod!
+                return true;
+            }
         }
 
-        // W zasiegu, w stozku, bez przeszkod - widoczny
-        return true;
+        return false; // Wszystkie 3 punkty sa zasloniete scianami
+    }
+
+    bool HasPathTowardPlayer(Vector3 fromPos)
+    {
+        if (player == null) return true;
+
+        if (!NavMesh.SamplePosition(player.position, out NavMeshHit playerNavHit, 4f, NavMesh.AllAreas))
+            return true;
+
+        NavMeshPath path = new NavMeshPath();
+        if (NavMesh.CalculatePath(fromPos, playerNavHit.position, NavMesh.AllAreas, path))
+        {
+            return path.status == NavMeshPathStatus.PathComplete;
+        }
+        return false;
     }
 
     void Teleport(Vector3 pos)
     {
-        agent.enabled = false;
-        transform.position = pos;
-        agent.enabled = true;
+        if (agent != null)
+        {
+            agent.Warp(pos);
+        }
+        else
+        {
+            transform.position = pos;
+        }
 
         if (debugLogs)
             Debug.Log($"[Teleporter] Teleport na {pos} | dystans od gracza: {Vector3.Distance(pos, player.position):F1}");

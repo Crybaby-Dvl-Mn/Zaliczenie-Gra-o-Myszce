@@ -14,8 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomTemplate
   roomName: KeyRoom_2
   tag: 2
+  gridSize: {x: 1, y: 1}
   prefab: {fileID: 7616118981375935369, guid: 450bb1449a985bd4694cd500a953d606, type: 3}
   ports:
   - direction: 3
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   allowedRotations: 000000005a000000b40000000e010000

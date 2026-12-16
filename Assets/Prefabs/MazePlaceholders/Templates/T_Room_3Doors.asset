@@ -14,12 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomTemplate
   roomName: Room_3Doors
   tag: 0
+  gridSize: {x: 1, y: 1}
   prefab: {fileID: 734641713893345205, guid: abc8d826e703b344f86163e77224f41e, type: 3}
   ports:
   - direction: 0
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   - direction: 1
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   - direction: 3
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   allowedRotations: 000000005a000000b40000000e010000

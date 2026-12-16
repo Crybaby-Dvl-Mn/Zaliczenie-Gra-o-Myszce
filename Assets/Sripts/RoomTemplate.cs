@@ -15,6 +15,10 @@ public class RoomTemplate : ScriptableObject
     [Tooltip("Kategoria pokoju (normalny, klucz, bezpieczny, zagadka, slepy zaulek)")]
     public RoomTag tag = RoomTag.Normal;
 
+    [Header("Rozmiar na siatce")]
+    [Tooltip("Ile komorek siatki zajmuje pokoj (1x1 dla zwyklych, 2x2 dla duzej hali 4-w-1)")]
+    public Vector2Int gridSize = Vector2Int.one;
+
     [Header("Prefab")]
     [Tooltip("Prefab pokoju, ktory zostanie postawiony na siatce")]
     public GameObject prefab;
@@ -42,11 +46,12 @@ public class RoomTemplate : ScriptableObject
     public List<RoomPort> GetPortsForRotation(int rotationAngle)
     {
         List<RoomPort> rotated = new List<RoomPort>(ports.Count);
+        Vector2Int size = (gridSize.x >= 1 && gridSize.y >= 1) ? gridSize : Vector2Int.one;
         for (int i = 0; i < ports.Count; i++)
         {
             if (ports[i] != null)
             {
-                rotated.Add(ports[i].GetRotated(rotationAngle));
+                rotated.Add(ports[i].GetRotated(rotationAngle, size));
             }
         }
         return rotated;

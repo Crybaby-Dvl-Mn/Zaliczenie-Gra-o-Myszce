@@ -14,10 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomTemplate
   roomName: SafeRoom
   tag: 3
+  gridSize: {x: 1, y: 1}
   prefab: {fileID: 2935014557381646428, guid: 6e1861c222e438c4ea2b32ff355eb7f8, type: 3}
   ports:
   - direction: 0
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   - direction: 2
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   allowedRotations: 000000005a000000

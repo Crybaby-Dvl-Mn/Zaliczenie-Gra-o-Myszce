@@ -1,22 +1,25 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.UI;
 
 public class PlayerHealth : MonoBehaviour
 {
-    [Header("Zdrowie i ¯ycia")]
-    [Tooltip("Maksymalna liczba ¿yæ (trafieñ) gracza – np. 3")]
+    [Header("Zdrowie i Å»ycia")]
+    [Tooltip("Maksymalna liczba Å¼yÄ‡ (trafieÅ„) gracza â€“ np. 3")]
     public int maxLives = 3;
     private int currentLives;
 
     [Header("Referencje UI")]
-    [Tooltip("Przeci¹gnij tutaj ca³y obiekt paska zdrowia z Hierarchy")]
+    [Tooltip("PrzeciÄ…gnij tutaj caÅ‚y obiekt paska zdrowia z Hierarchy")]
     public GameObject healthBarObject;
     private Image healthFillImage;
 
     [Header("Debug")]
     public bool debugLogs = true;
 
+    public int CurrentLives => currentLives;
     public bool IsDead => currentLives <= 0;
+    public event System.Action<int, int> OnLivesChanged;
+    public event System.Action OnPlayerDied;
 
     void Start()
     {
@@ -34,6 +37,7 @@ public class PlayerHealth : MonoBehaviour
         }
 
         UpdateHealthUI();
+        OnLivesChanged?.Invoke(currentLives, maxLives);
     }
 
     public void TakeDamage(float amount)
@@ -50,13 +54,15 @@ public class PlayerHealth : MonoBehaviour
         if (currentLives < 0) currentLives = 0;
 
         if (debugLogs)
-            Debug.Log($"[PlayerHealth] Otrzymano trafienie! Pozosta³e ¿ycia: {currentLives}/{maxLives}");
+            Debug.Log($"[PlayerHealth] Otrzymano trafienie! PozostaÅ‚e Å¼ycia: {currentLives}/{maxLives}");
 
         UpdateHealthUI();
+        OnLivesChanged?.Invoke(currentLives, maxLives);
 
         if (currentLives <= 0)
         {
-            if (debugLogs) Debug.Log("[PlayerHealth] GRACZ NIE ¯YJE");
+            if (debugLogs) Debug.Log("[PlayerHealth] GRACZ NIE Å»YJE");
+            OnPlayerDied?.Invoke();
         }
     }
 

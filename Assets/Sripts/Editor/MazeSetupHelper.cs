@@ -127,8 +127,21 @@ public static class MazeSetupHelper
             new List<int> { 0, 90, 180, 270 });
 
         RoomTemplate tKey1 = GetOrCreateTemplate("T_KeyRoom_1", "KeyRoom_1", RoomTag.KeyRoom1,
-            new List<PortDirection> { PortDirection.East },
+            new List<PortDirection> { PortDirection.East, PortDirection.West },
             new List<int> { 0 }); // stala rotacja startowa
+
+        // Port West w KeyRoom_1 jest wejsciem z tutoriala -> generator nie buduje tam labiryntu i nie stawia WallClosure
+        if (tKey1 != null && tKey1.ports != null)
+        {
+            for (int i = 0; i < tKey1.ports.Count; i++)
+            {
+                if (tKey1.ports[i].direction == PortDirection.West)
+                {
+                    tKey1.ports[i].allowMazeConnection = false;
+                }
+            }
+            EditorUtility.SetDirty(tKey1);
+        }
 
         RoomTemplate tKey2 = GetOrCreateTemplate("T_KeyRoom_2", "KeyRoom_2", RoomTag.KeyRoom2,
             new List<PortDirection> { PortDirection.West },
@@ -142,6 +155,27 @@ public static class MazeSetupHelper
             new List<PortDirection> { PortDirection.North, PortDirection.South },
             new List<int> { 0, 90 });
 
+        // Duze pokoje 2x2 (4-w-1)
+        RoomTemplate tBig1 = GetOrCreateBigTemplate("T_BigRoom_1Door", "BigRoom_1Door", RoomTag.DeadEnd,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North) },
+            new List<int> { 0, 90, 180, 270 });
+
+        RoomTemplate tBig2Opp = GetOrCreateBigTemplate("T_BigRoom_2Doors_Opposite", "BigRoom_2Doors_Opposite", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(0, 0), PortDirection.South) },
+            new List<int> { 0, 90, 180, 270 });
+
+        RoomTemplate tBig2Corner = GetOrCreateBigTemplate("T_BigRoom_2Doors_Corner", "BigRoom_2Doors_Corner", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East) },
+            new List<int> { 0, 90, 180, 270 });
+
+        RoomTemplate tBig3 = GetOrCreateBigTemplate("T_BigRoom_3Doors", "BigRoom_3Doors", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East), (new Vector2Int(0, 0), PortDirection.West) },
+            new List<int> { 0, 90, 180, 270 });
+
+        RoomTemplate tBig4 = GetOrCreateBigTemplate("T_BigRoom_4Doors", "BigRoom_4Doors", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East), (new Vector2Int(0, 0), PortDirection.South), (new Vector2Int(0, 0), PortDirection.West) },
+            new List<int> { 0, 90, 180, 270 });
+
         // 4. Konfiguracja glowna MazeGeneratorConfig
         MazeGeneratorConfig config = AssetDatabase.LoadAssetAtPath<MazeGeneratorConfig>(ConfigPath);
         if (config == null)
@@ -153,23 +187,41 @@ public static class MazeSetupHelper
             AssetDatabase.CreateAsset(config, ConfigPath);
         }
 
-        config.cellSize = 15.0f;
-        config.useRandomSeed = false;
+        config.cellSize = 19.0f;
+        config.useRandomSeed = true;
         config.seed = 42;
         config.criticalPathLength = 8;
         config.safeRoomCriticalDepthMin = 2;
-        config.safeRoomCriticalDepthMax = 3;
+        config.safeRoomCriticalDepthMax = 4;
         config.puzzleRoomsOnCriticalPath = 1;
         config.maxBranchDepth = 4;
+        config.minDeadEndBranchLength = 1;
         config.branchSpawnProbability = 0.6f;
         config.maxTotalSafeRooms = 3;
         config.minDistanceBetweenSafeRooms = 3;
+        config.minRoomsBetweenSafeRooms = 3;
+        config.minRoomsBetweenKeyRooms = 5;
+        config.minRoomsBetweenKeyAndSafe = 2;
+        config.maxTotalRooms = 45;
+        config.useSoftConstraints = true;
+        config.corridorLength = 8.0f;
+
+        config.corridorPrefabs = new List<GameObject>();
+        string corridorsPath = $"{PrefabsFolder}/Corridors";
+        GameObject c1 = AssetDatabase.LoadAssetAtPath<GameObject>($"{corridorsPath}/Corridor_1_Standard.prefab");
+        GameObject c2 = AssetDatabase.LoadAssetAtPath<GameObject>($"{corridorsPath}/Corridor_2_Narrow.prefab");
+        GameObject c3 = AssetDatabase.LoadAssetAtPath<GameObject>($"{corridorsPath}/Corridor_3_Pillars.prefab");
+        if (c1 != null) config.corridorPrefabs.Add(c1);
+        if (c2 != null) config.corridorPrefabs.Add(c2);
+        if (c3 != null) config.corridorPrefabs.Add(c3);
 
         config.keyRoom1Template = tKey1;
         config.keyRoom2Template = tKey2;
         config.safeRoomTemplate = tSafe;
         config.puzzleRoomTemplate = tPuzzle;
         config.deadEndTemplate = tDeadEnd;
+        config.bigRoomDeadEndTemplate = tBig1;
+        config.maxBigRooms = 2;
 
         config.normalRoomTemplates = new List<RoomTemplate>
         {
@@ -177,10 +229,17 @@ public static class MazeSetupHelper
             t2Opposite,
             t2Corner,
             t3Doors,
-            t4Doors
+            t4Doors,
+            tBig2Opp,
+            tBig2Corner,
+            tBig3,
+            tBig4
         };
 
         config.wallClosurePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/WallClosure.prefab");
+        config.cheeseKeyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/CheeseKey.prefab");
+        config.wallTorchPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/WallTorch.prefab");
+        config.campfirePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Campfire.prefab");
 
         EditorUtility.SetDirty(config);
         AssetDatabase.SaveAssets();
@@ -216,6 +275,7 @@ public static class MazeSetupHelper
 
         tmpl.roomName = prefabName;
         tmpl.tag = tag;
+        tmpl.gridSize = Vector2Int.one;
         tmpl.prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/{prefabName}.prefab");
         tmpl.allowedRotations = new List<int>(rotations);
 
@@ -223,6 +283,33 @@ public static class MazeSetupHelper
         for (int i = 0; i < portDirs.Count; i++)
         {
             tmpl.ports.Add(new RoomPort(portDirs[i], Vector3.zero));
+        }
+
+        EditorUtility.SetDirty(tmpl);
+        return tmpl;
+    }
+
+    private static RoomTemplate GetOrCreateBigTemplate(string templateName, string prefabName, RoomTag tag,
+        List<(Vector2Int cell, PortDirection dir)> portsSpec, List<int> rotations)
+    {
+        string path = $"{TemplatesFolder}/{templateName}.asset";
+        RoomTemplate tmpl = AssetDatabase.LoadAssetAtPath<RoomTemplate>(path);
+        if (tmpl == null)
+        {
+            tmpl = ScriptableObject.CreateInstance<RoomTemplate>();
+            AssetDatabase.CreateAsset(tmpl, path);
+        }
+
+        tmpl.roomName = prefabName;
+        tmpl.tag = tag;
+        tmpl.gridSize = new Vector2Int(2, 2);
+        tmpl.prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/{prefabName}.prefab");
+        tmpl.allowedRotations = new List<int>(rotations);
+
+        tmpl.ports = new List<RoomPort>();
+        for (int i = 0; i < portsSpec.Count; i++)
+        {
+            tmpl.ports.Add(new RoomPort(portsSpec[i].dir, Vector3.zero, true, portsSpec[i].cell));
         }
 
         EditorUtility.SetDirty(tmpl);
@@ -243,6 +330,78 @@ public static class MazeSetupHelper
         EditorUtility.SetDirty(generator);
         Selection.activeGameObject = generator.gameObject;
         Debug.Log("[MazeSetupHelper] Obiekt MazeGenerator w scenie zostal skonfigurowany.");
+    }
+
+    [MenuItem("Tools/Maze Generator/7. Skonfiguruj Kontroler i Strefe Tutoriala w MazeTestScene", false, 70)]
+    public static void SetupControllerAndTutorialZoneInMazeTestScene()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogWarning("[MazeSetupHelper] Wylacz tryb Play Mode w Unity przed konfiguracja sceny!");
+            return;
+        }
+
+        SetupAll();
+
+        string scenePath = "Assets/Scenes/MazeTestScene.unity";
+        if (System.IO.File.Exists(scenePath))
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+        }
+
+        MazeGeneratorConfig config = AssetDatabase.LoadAssetAtPath<MazeGeneratorConfig>(ConfigPath);
+
+        // 1. Ogolny EmptyObject: MazeGenerationController
+        MazeGenerationController controller = Object.FindFirstObjectByType<MazeGenerationController>();
+        if (controller == null)
+        {
+            GameObject ctrlObj = new GameObject("MazeGenerationController");
+            controller = ctrlObj.AddComponent<MazeGenerationController>();
+            Undo.RegisterCreatedObjectUndo(ctrlObj, "Create MazeGenerationController");
+        }
+
+        MazeGenerator generator = Object.FindFirstObjectByType<MazeGenerator>();
+        if (generator == null)
+        {
+            generator = controller.gameObject.AddComponent<MazeGenerator>();
+        }
+
+        controller.mazeGenerator = generator;
+        controller.config = config;
+        generator.config = config;
+        generator.generateOnStart = false;
+
+        // 2. Przykladowe pole zakazu generacji dla Tutoriala (Plane z BoxColliderem isTrigger + MazeExclusionZone)
+        MazeExclusionZone existingZone = Object.FindFirstObjectByType<MazeExclusionZone>();
+        if (existingZone == null)
+        {
+            GameObject tutorialPlane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            tutorialPlane.name = "Tutorial_NoMazeZone";
+            // Po zachodniej stronie KeyRoom_1 (KeyRoom_1 jest na (0,0) i ma 19m -> zachodnia sciana jest na X = -9.5)
+            tutorialPlane.transform.position = new Vector3(-30f, -0.05f, 0f);
+            tutorialPlane.transform.localScale = new Vector3(4.0f, 1f, 5.0f); // 40m x 50m obszar tutoriala
+
+            // Usun MeshCollider z Plane i dodaj BoxCollider jako Trigger
+            MeshCollider mc = tutorialPlane.GetComponent<MeshCollider>();
+            if (mc != null) Object.DestroyImmediate(mc);
+
+            BoxCollider bc = tutorialPlane.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = new Vector3(10f, 8f, 10f);
+            bc.center = new Vector3(0f, 4f, 0f);
+
+            existingZone = tutorialPlane.AddComponent<MazeExclusionZone>();
+            Undo.RegisterCreatedObjectUndo(tutorialPlane, "Create Tutorial_NoMazeZone");
+        }
+
+        // 3. Wygeneruj labirynt z nowymi zasadami
+        controller.GenerateMazeFromController();
+
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+        AssetDatabase.SaveAssets();
+        Selection.activeGameObject = controller.gameObject;
+
+        Debug.Log("[MazeSetupHelper] Skonfigurowano MazeGenerationController oraz strefe Tutorial_NoMazeZone w MazeTestScene!");
     }
 }
 #endif

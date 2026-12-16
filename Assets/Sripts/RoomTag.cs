@@ -8,5 +8,6 @@ public enum RoomTag
     KeyRoom2,   // Glowny cel na sciezce krytycznej
     SafeRoom,   // Bezpieczny pokoj (max 3 na mape, z minimalnym dystansem)
     PuzzleRoom, // Obowiazkowa lub opcjonalna zagadka / brama logiczna
-    DeadEnd     // Slepy zaulek (koncowka galezi)
+    DeadEnd,    // Slepy zaulek (koncowka galezi)
+    MazeEndRoom // Pokoj koncowy z wielkimi drzwiami wyjsciowymi na serki
 }

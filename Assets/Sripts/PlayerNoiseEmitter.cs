@@ -2,19 +2,19 @@ using UnityEngine;
 
 public class PlayerNoiseEmitter : MonoBehaviour
 {
-    [Header("DŸwiêk – CHÓD (lekki)")]
+    [Header("DÅºwiÄ™k â€“ CHÃ“D (lekki)")]
     public float walkNoiseInterval = 1.5f;
     public float walkNoiseRadius = 6f;
 
-    [Header("DŸwiêk – BIEG (g³oœny)")]
+    [Header("DÅºwiÄ™k â€“ BIEG (gÅ‚oÅ›ny)")]
     public float sprintNoiseInterval = 0.4f;
     public float sprintNoiseRadius = 14f;
 
-    [Header("DŸwiêk – KUCANIE (cichy)")]
+    [Header("DÅºwiÄ™k â€“ KUCANIE (cichy)")]
     public float crouchNoiseInterval = 2.0f;
     public float crouchNoiseRadius = 3f;
 
-    [Header("DŸwiêk – INTERAKCJA (g³oœny, jednorazowy)")]
+    [Header("DÅºwiÄ™k â€“ INTERAKCJA (gÅ‚oÅ›ny, jednorazowy)")]
     public float interactionNoiseRadius = 10f;
 
     private PlayerController playerController;
@@ -43,15 +43,15 @@ public class PlayerNoiseEmitter : MonoBehaviour
 
         float interval, radius;
 
-        if (playerController.IsCrouching)
-        {
-            interval = crouchNoiseInterval;
-            radius = crouchNoiseRadius;
-        }
-        else if (playerController.IsSprintActive)
+        if (playerController.IsSprintActive || playerController.IsSliding)
         {
             interval = sprintNoiseInterval;
             radius = sprintNoiseRadius;
+        }
+        else if (playerController.IsCrouching)
+        {
+            interval = crouchNoiseInterval;
+            radius = crouchNoiseRadius;
         }
         else
         {

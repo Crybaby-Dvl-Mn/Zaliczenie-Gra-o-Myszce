@@ -45,6 +45,7 @@ public class EnemyStalker : MonoBehaviour
     private NavMeshAgent agent;
     private Transform player;
     private PlayerController playerController;
+    private PlayerHealth playerHealth;
     private ClimbController climbController;
     private EnemyAttack enemyAttack;
     private List<ForbiddenZone> forbiddenZones = new List<ForbiddenZone>();
@@ -89,16 +90,90 @@ public class EnemyStalker : MonoBehaviour
             climbController = playerObj.GetComponent<ClimbController>();
         }
 
-        forbiddenZones.Clear();
-        forbiddenZones.AddRange(FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None));
+        RefreshForbiddenZones();
+
+        if (GetComponent<EnemyRedStain>() == null)
+        {
+            gameObject.AddComponent<EnemyRedStain>();
+        }
 
         agent.speed = patrolSpeed;
         PickNextPatrolTarget();
     }
 
+    /// <summary>
+    /// Odswieza liste stref zakazanych (np. po wygenerowaniu nowego labiryntu).
+    /// </summary>
+    public void RefreshForbiddenZones()
+    {
+        forbiddenZones.Clear();
+        forbiddenZones.AddRange(FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None));
+
+        var teleporter = GetComponent<EnemyTeleporter>();
+        if (teleporter != null)
+        {
+            teleporter.RefreshZones();
+        }
+    }
+
+    /// <summary>
+    /// Bezpiecznie przenosi przeciwnika na nowa pozycje na NavMeshu.
+    /// </summary>
+    private void HandleDeadPlayerBehavior()
+    {
+        CurrentState = State.Patrol;
+        if (agent == null || !agent.enabled) return;
+
+        Vector3 delta = player.position - transform.position;
+        delta.y = 0f;
+        float distXZ = delta.magnitude;
+
+        if (distXZ > 1.75f && !IsPointInAnyZone(player.position))
+        {
+            agent.speed = patrolSpeed * 0.9f;
+            agent.stoppingDistance = 1.65f;
+            agent.SetDestination(player.position);
+        }
+        else
+        {
+            if (agent.hasPath) agent.ResetPath();
+            agent.velocity = Vector3.zero;
+
+            if (delta.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(delta.normalized);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 4f);
+            }
+        }
+    }
+
+    public void WarpTo(Vector3 position)
+    {
+        if (agent == null) agent = GetComponent<NavMeshAgent>();
+        if (agent == null) return;
+
+        if (NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+        {
+            agent.Warp(hit.position);
+        }
+        else
+        {
+            agent.enabled = false;
+            transform.position = position;
+            agent.enabled = true;
+        }
+    }
+
     void Update()
     {
         if (player == null) return;
+
+        if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+        if (playerHealth != null && playerHealth.IsDead)
+        {
+            HandleDeadPlayerBehavior();
+            return;
+        }
 
         // Odliczanie tymczasowego spowolnienia
         if (tempSlowTimer > 0f)
@@ -474,11 +549,40 @@ public class EnemyStalker : MonoBehaviour
         {
             PatrolPoint chosen = PickWeighted(valid);
             agent.SetDestination(chosen.transform.position);
+            return;
         }
-        else
+
+        // Jesli brak PatrolPointow, wybierz losowy pokoj z wygenerowanego labiryntu (poza SafeRoomem)
+        MazeGenerator mazeGen = FindFirstObjectByType<MazeGenerator>();
+        if (mazeGen != null && mazeGen.config != null && mazeGen.UniqueRooms != null && mazeGen.UniqueRooms.Count > 0)
         {
-            PickWanderTarget();
+            float gridStep = mazeGen.config.GetGridStep();
+            List<Vector3> roomTargets = new List<Vector3>();
+
+            for (int i = 0; i < mazeGen.UniqueRooms.Count; i++)
+            {
+                PlacedRoom r = mazeGen.UniqueRooms[i];
+                if (r.template != null && r.template.tag == RoomTag.SafeRoom) continue;
+                Vector3 center = r.GetWorldPosition(gridStep);
+                if (IsPointInAnyZone(center)) continue;
+                if (Vector3.Distance(center, player.position) <= patrolRadius * 1.5f)
+                {
+                    roomTargets.Add(center);
+                }
+            }
+
+            if (roomTargets.Count > 0)
+            {
+                Vector3 targetCenter = roomTargets[Random.Range(0, roomTargets.Count)];
+                if (NavMesh.SamplePosition(targetCenter, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+                {
+                    agent.SetDestination(hit.position);
+                    return;
+                }
+            }
         }
+
+        PickWanderTarget();
     }
 
     PatrolPoint PickWeighted(List<PatrolPoint> points)

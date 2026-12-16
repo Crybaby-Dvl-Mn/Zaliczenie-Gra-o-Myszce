@@ -12,26 +12,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7a19d3c843a08c54fbdc15c98fb4dbb3, type: 3}
   m_Name: MazeConfig
   m_EditorClassIdentifier: Assembly-CSharp::MazeGeneratorConfig
-  cellSize: 15
-  useRandomSeed: 0
+  cellSize: 19
+  useGridBounds: 1
+  gridExtentX: 8
+  gridExtentZ: 8
+  useRandomSeed: 1
   seed: 42
+  maxTotalRooms: 45
+  maxBigRooms: 2
+  useSoftConstraints: 1
   criticalPathLength: 8
+  minRoomsBetweenKeyRooms: 5
+  minRoomsBetweenKeyAndSafe: 2
   safeRoomCriticalDepthMin: 2
-  safeRoomCriticalDepthMax: 3
+  safeRoomCriticalDepthMax: 4
   puzzleRoomsOnCriticalPath: 1
+  minDeadEndBranchLength: 1
   maxBranchDepth: 4
   branchSpawnProbability: 0.6
   maxTotalSafeRooms: 3
   minDistanceBetweenSafeRooms: 3
+  minRoomsBetweenSafeRooms: 3
+  corridorLength: 8
+  corridorPrefabs:
+  - {fileID: 3583700635572423426, guid: 2f350e30282f7ca4e9a76f08a97cb61c, type: 3}
+  - {fileID: 8796562358507071766, guid: 4304fc0807ca5ae4b9620fd5c4248b00, type: 3}
+  - {fileID: 4264655241242638262, guid: 3bdafdb6ad0a4a64fba7ab067d739277, type: 3}
   keyRoom1Template: {fileID: 11400000, guid: 3369e062c977e194dac02d9ab3ad36e3, type: 2}
   keyRoom2Template: {fileID: 11400000, guid: 08ba23278172e7c4a94b9e5504be5a21, type: 2}
   safeRoomTemplate: {fileID: 11400000, guid: f6810c7b85da86a4e9d23ff3cadf044e, type: 2}
   puzzleRoomTemplate: {fileID: 11400000, guid: 6b66addd871df3144b1423f053b6b6ef, type: 2}
   deadEndTemplate: {fileID: 11400000, guid: 42eae652d9795284a844f547c1d1d469, type: 2}
+  bigRoomDeadEndTemplate: {fileID: 11400000, guid: e3e74944cf595ab4f9ab0dd0bba541ea, type: 2}
+  mazeEndRoomTemplate: {fileID: 0}
   normalRoomTemplates:
   - {fileID: 11400000, guid: aa58eda8a8fb03d4f8a9b02c6e399588, type: 2}
   - {fileID: 11400000, guid: 7b4d3a21d914cbd489fba39358a3729a, type: 2}
   - {fileID: 11400000, guid: 0c4198f4e9426c5498175d6115a927ff, type: 2}
   - {fileID: 11400000, guid: 5fe495b1ebd4fdc4d982947031a42642, type: 2}
   - {fileID: 11400000, guid: b5c687be5f7d8c74eb6355dd28e83fdd, type: 2}
+  - {fileID: 11400000, guid: 6430a678c5253fe43b423e11b60c49c9, type: 2}
+  - {fileID: 11400000, guid: 3784c20d4fdadb244ac4b60b46a7be1e, type: 2}
+  - {fileID: 11400000, guid: 0ed9b3e6918e1654fae5fbc70e18d774, type: 2}
+  - {fileID: 11400000, guid: 4575397c9f844344a809b0002df64172, type: 2}
   wallClosurePrefab: {fileID: 3494731889750746130, guid: ba0b0827ef18c7d41867504744d574fb, type: 3}
+  cheeseKeyPrefab: {fileID: 4616860219919736282, guid: 65f9e2a82f1d62346996c041ee8a5582, type: 3}
+  wallNotePrefab: {fileID: 0}
+  wallTorchPrefab: {fileID: 1197200290111325256, guid: 4f016fd85558f0947a4d058d998ee7bd, type: 3}
+  campfirePrefab: {fileID: 4544316344269805911, guid: 4d2976c414628ca4c999e3e163e63105, type: 3}
+  roomTorchSpawnChance: 0.5

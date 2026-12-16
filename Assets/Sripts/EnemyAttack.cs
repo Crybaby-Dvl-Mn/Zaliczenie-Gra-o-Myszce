@@ -3,9 +3,16 @@
 public class EnemyAttack : MonoBehaviour
 {
     [Header("Atak")]
-    public float attackRange = 1.8f;
+    public float attackRange = 2.8f;
     public float attackDamage = 25f;
     public float attackCooldown = 1.5f;
+
+    [Tooltip("Czy atakowac wylacznie w stanie poscigu (Chase)")]
+    public bool onlyAttackInChase = true;
+
+    [Header("Ochrona przed atakiem przez sciany")]
+    public bool checkLineOfSight = true;
+    public LayerMask obstacleMask = ~0;
 
     [Header("Ogluszenie po ataku")]
     [Tooltip("Czas trwania ogluszenia przeciwnika po udanym ataku (w sekundach)")]
@@ -23,15 +30,46 @@ public class EnemyAttack : MonoBehaviour
     private PlayerHealth playerHealth;
     private Transform player;
     private ClimbController climbController;
+    private EnemyStalker enemyStalker;
 
     void Start()
     {
-        var playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null)
+        enemyStalker = GetComponent<EnemyStalker>();
+        ResolvePlayerReferences();
+    }
+
+    private void ResolvePlayerReferences()
+    {
+        if (playerHealth == null)
         {
-            player = playerObj.transform;
-            playerHealth = playerObj.GetComponent<PlayerHealth>();
-            climbController = playerObj.GetComponent<ClimbController>();
+            playerHealth = FindFirstObjectByType<PlayerHealth>();
+        }
+
+        if (player == null)
+        {
+            PlayerController pc = FindFirstObjectByType<PlayerController>();
+            if (pc != null)
+            {
+                player = pc.transform;
+            }
+            else
+            {
+                GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+                if (playerObj != null) player = playerObj.transform;
+            }
+        }
+
+        if (player != null && playerHealth == null)
+        {
+            playerHealth = player.GetComponentInChildren<PlayerHealth>();
+            if (playerHealth == null) playerHealth = player.GetComponentInParent<PlayerHealth>();
+        }
+
+        if (climbController == null)
+        {
+            climbController = player != null
+                ? player.GetComponent<ClimbController>() ?? player.GetComponentInChildren<ClimbController>()
+                : FindFirstObjectByType<ClimbController>();
         }
     }
 
@@ -40,21 +78,57 @@ public class EnemyAttack : MonoBehaviour
         if (IsStunned && Time.time >= stunEndTime)
             IsStunned = false;
 
-        if (player == null || playerHealth == null) return;
-        if (IsStunned) return;
+        if (player == null || playerHealth == null)
+        {
+            ResolvePlayerReferences();
+            if (player == null || playerHealth == null) return;
+        }
+
+        if (playerHealth.IsDead || IsStunned) return;
+
+        // Atak tylko podczas poscigu (Chase)
+        if (onlyAttackInChase && enemyStalker != null && enemyStalker.CurrentState != EnemyStalker.State.Chase)
+            return;
 
         // Blokada ataku podczas animacji gracza
         if (blockAttackDuringPlayerAnim && climbController != null && climbController.IsClimbing)
             return;
 
-        float dist = Vector3.Distance(transform.position, player.position);
-        if (dist <= attackRange && Time.time - lastAttackTime >= attackCooldown)
+        Vector3 delta = player.position - transform.position;
+        float horizontalDist = new Vector2(delta.x, delta.z).magnitude;
+        float verticalDiff = Mathf.Abs(delta.y);
+
+        if (horizontalDist <= attackRange && verticalDiff <= 2.2f && Time.time - lastAttackTime >= attackCooldown)
         {
+            if (checkLineOfSight && !HasClearLineOfSight())
+                return;
+
             lastAttackTime = Time.time;
             playerHealth.TakeDamage(attackDamage);
 
             IsStunned = true;
             stunEndTime = Time.time + attackStunDuration;
         }
+    }
+
+    private bool HasClearLineOfSight()
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.6f;
+        Vector3 target = player.position + Vector3.up * 0.8f;
+        Vector3 dir = target - origin;
+        float dist = dir.magnitude;
+        if (dist <= 0.05f) return true;
+
+        RaycastHit[] hits = Physics.RaycastAll(origin, dir / dist, dist, obstacleMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider col = hits[i].collider;
+            if (col == null) continue;
+            if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+            if (col.transform == player || col.transform.IsChildOf(player)) continue;
+            return false;
+        }
+
+        return true;
     }
 }

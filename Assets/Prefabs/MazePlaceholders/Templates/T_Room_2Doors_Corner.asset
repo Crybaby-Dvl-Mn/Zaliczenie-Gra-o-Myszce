@@ -14,10 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomTemplate
   roomName: Room_2Doors_Corner
   tag: 0
+  gridSize: {x: 1, y: 1}
   prefab: {fileID: 8660516392615915220, guid: 4d269f871fdbeb84f9ae8140a81aeda8, type: 3}
   ports:
   - direction: 0
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   - direction: 1
     localOffset: {x: 0, y: 0, z: 0}
+    cellOffset: {x: 0, y: 0}
+    allowMazeConnection: 1
   allowedRotations: 000000005a000000b40000000e010000
