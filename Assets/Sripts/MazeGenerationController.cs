@@ -331,6 +331,17 @@ public class MazeGenerationController : MonoBehaviour
         {
             gameObject.AddComponent<PlayerDeathUI>();
         }
+
+        if (FindFirstObjectByType<CatacombsAmbience>() == null)
+        {
+            gameObject.AddComponent<CatacombsAmbience>();
+        }
+
+        PlayerController pc = FindFirstObjectByType<PlayerController>();
+        if (pc != null && pc.GetComponent<PlayerFootstepAudio>() == null)
+        {
+            pc.gameObject.AddComponent<PlayerFootstepAudio>();
+        }
     }
 
     [ContextMenu("Wyczysc Labirynt")]

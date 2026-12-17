@@ -41,6 +41,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
     private CheeseKey currentTargetCheese;
     private WallNote currentTargetNote;
     private MazeEndDoor currentTargetDoor;
+    private PebblePickup currentTargetPebble;
     private Vector2 currentTpsScreenLocalPos;
 
     private void Start()
@@ -117,6 +118,12 @@ public class CrosshairAndInteractionUI : MonoBehaviour
             {
                 currentTargetDoor.Interact();
             }
+            else if (currentTargetPebble != null)
+            {
+                currentTargetPebble.Collect();
+                currentTargetPebble = null;
+                if (promptText != null) promptText.gameObject.SetActive(false);
+            }
         }
     }
 
@@ -158,6 +165,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         currentTargetCheese = null;
         currentTargetNote = null;
         currentTargetDoor = null;
+        currentTargetPebble = null;
 
         float maxRayDist = isFPS ? 10f : 6f;
         RaycastHit[] hits = Physics.SphereCastAll(aimRay, aimSphereRadius, maxRayDist, ~0, QueryTriggerInteraction.Collide);
@@ -166,6 +174,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         CheeseKey foundCheese = null;
         WallNote foundNote = null;
         MazeEndDoor foundDoor = null;
+        PebblePickup foundPebble = null;
 
         for (int i = 0; i < hits.Length; i++)
         {
@@ -213,12 +222,29 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                     foundDoor = door;
                     foundCheese = null;
                     foundNote = null;
+                    foundPebble = null;
+                }
+            }
+
+            PebblePickup pebble = hits[i].collider.GetComponent<PebblePickup>();
+            if (pebble == null) pebble = hits[i].collider.GetComponentInParent<PebblePickup>();
+
+            if (pebble != null && !pebble.IsCollected)
+            {
+                float distFromPlayer = Vector3.Distance(player.position, pebble.transform.position);
+                if (distFromPlayer <= pebble.interactRange && hits[i].distance < closestDist)
+                {
+                    closestDist = hits[i].distance;
+                    foundPebble = pebble;
+                    foundCheese = null;
+                    foundNote = null;
+                    foundDoor = null;
                 }
             }
         }
 
         // Dodatkowe wsparcie: jesli jestes bardzo blisko i patrzysz w strone obiektu (w tym samym kierunku co celownik)
-        if (foundCheese == null && foundNote == null && foundDoor == null)
+        if (foundCheese == null && foundNote == null && foundDoor == null && foundPebble == null)
         {
             Vector3 aimDirFlat = isFPS ? mainCam.transform.forward : player.forward;
             aimDirFlat.y = 0f;
@@ -277,6 +303,26 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                     foundDoor = d;
                     foundCheese = null;
                     foundNote = null;
+                    foundPebble = null;
+                }
+            }
+
+            PebblePickup[] allPebbles = FindObjectsByType<PebblePickup>(FindObjectsSortMode.None);
+            foreach (var p in allPebbles)
+            {
+                if (p == null || p.IsCollected) continue;
+                Vector3 toPebble = p.transform.position - player.position;
+                float dist = toPebble.magnitude;
+                if (dist > p.interactRange || dist >= bestProximityDist) continue;
+
+                toPebble.y = 0f;
+                if (toPebble.sqrMagnitude < 0.01f || Vector3.Dot(aimDirFlat, toPebble.normalized) >= 0.45f)
+                {
+                    bestProximityDist = dist;
+                    foundPebble = p;
+                    foundCheese = null;
+                    foundNote = null;
+                    foundDoor = null;
                 }
             }
         }
@@ -284,7 +330,21 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         currentTargetCheese = foundCheese;
         currentTargetNote = foundNote;
         currentTargetDoor = foundDoor;
-        bool hasTarget = currentTargetCheese != null || currentTargetNote != null || currentTargetDoor != null;
+        currentTargetPebble = foundPebble;
+        bool hasTarget = currentTargetCheese != null || currentTargetNote != null || currentTargetDoor != null || currentTargetPebble != null;
+
+        // Gdy gracz patrzy/jest w zasiegu podniesienia kamyczka w TPS, przesun celownik bezposrednio na kamyczek
+        if (!isFPS && currentTargetPebble != null && mainCam != null && canvasRect != null && tpsCrosshairRect != null)
+        {
+            Vector3 screenPos = mainCam.WorldToScreenPoint(currentTargetPebble.transform.position);
+            if (screenPos.z > 0.01f &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPos, null, out Vector2 pebbleLocalPos))
+            {
+                currentTpsScreenLocalPos = Vector2.Lerp(currentTpsScreenLocalPos, pebbleLocalPos, tpsCrosshairSmoothSpeed * 1.6f * Time.deltaTime);
+                tpsCrosshairRect.anchoredPosition = currentTpsScreenLocalPos;
+                activeCrosshairLocalPos = currentTpsScreenLocalPos;
+            }
+        }
 
         if (fpsCrosshairImg != null) fpsCrosshairImg.color = hasTarget ? highlightColor : normalColor;
         if (tpsCrosshairImg != null) tpsCrosshairImg.color = hasTarget ? highlightColor : normalColor;
@@ -296,7 +356,8 @@ public class CrosshairAndInteractionUI : MonoBehaviour
             {
                 promptText.text = currentTargetCheese != null
                     ? currentTargetCheese.interactPrompt
-                    : (currentTargetNote != null ? currentTargetNote.interactPrompt : currentTargetDoor.interactPrompt);
+                    : (currentTargetNote != null ? currentTargetNote.interactPrompt
+                    : (currentTargetDoor != null ? currentTargetDoor.interactPrompt : currentTargetPebble.interactPrompt));
                 promptRect.anchoredPosition = activeCrosshairLocalPos + new Vector2(0f, -34f);
             }
         }

@@ -110,6 +110,22 @@ public static class MazePlaceholderBuilder
             (new Vector2Int(0, 0), PortDirection.West)
         });
 
+        // 7. Pokoje w ksztalcie litery L (3 komorki: (0,0), (1,0), (0,1))
+        CreateLRoomPrefab("LRoom_2Doors", matBigRoom, matWall, new[]
+        {
+            (new Vector2Int(0, 1), PortDirection.North),
+            (new Vector2Int(1, 0), PortDirection.East)
+        });
+        CreateLRoomPrefab("LRoom_3Doors", matBigRoom, matWall, new[]
+        {
+            (new Vector2Int(0, 1), PortDirection.North),
+            (new Vector2Int(1, 0), PortDirection.East),
+            (new Vector2Int(0, 0), PortDirection.West)
+        });
+
+        // 8. Startowe presety podlogi w Assets/Resources/FloorPresets (19x19m, bezpieczne od drzwi)
+        GenerateFloorPresets(matWall, matTorchWood);
+
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
@@ -409,29 +425,71 @@ public static class MazePlaceholderBuilder
     {
         GameObject root = new GameObject(prefabName);
 
-        // Krag 6 kamieni
-        for (int i = 0; i < 6; i++)
+        // Krag 11 zroznicowanych kamieni
+        for (int i = 0; i < 11; i++)
         {
-            float angle = i * Mathf.PI * 2f / 6f;
+            float angle = i * Mathf.PI * 2f / 11f + (i % 2 == 0 ? 0.08f : -0.06f);
+            float radius = 0.68f + ((i % 3) - 1) * 0.05f;
             GameObject stone = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             stone.name = $"Stone_{i}";
             stone.transform.SetParent(root.transform, false);
-            stone.transform.localPosition = new Vector3(Mathf.Cos(angle) * 0.65f, 0.12f, Mathf.Sin(angle) * 0.65f);
-            stone.transform.localScale = new Vector3(0.35f, 0.22f, 0.35f);
+            stone.transform.localPosition = new Vector3(Mathf.Cos(angle) * radius, 0.11f, Mathf.Sin(angle) * radius);
+            stone.transform.localRotation = Quaternion.Euler((i * 17) % 25, angle * Mathf.Rad2Deg, (i * 13) % 20);
+            float sx = 0.28f + (i % 3) * 0.06f;
+            float sy = 0.18f + (i % 2) * 0.06f;
+            stone.transform.localScale = new Vector3(sx, sy, sx * 0.92f);
             if (stoneMat != null) stone.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
             Collider c = stone.GetComponent<Collider>();
             if (c != null) Object.DestroyImmediate(c);
         }
 
-        // Skrzyzowane polana
+        // Popiol i zarzace wegielki pod drewnem
+        GameObject ash = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ash.name = "AshBed";
+        ash.transform.SetParent(root.transform, false);
+        ash.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+        ash.transform.localScale = new Vector3(0.92f, 0.03f, 0.92f);
+        if (stoneMat != null) ash.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+        Collider ashCol = ash.GetComponent<Collider>();
+        if (ashCol != null) Object.DestroyImmediate(ashCol);
+
+        for (int i = 0; i < 6; i++)
+        {
+            float ea = i * Mathf.PI * 2f / 6f + 0.3f;
+            float er = 0.12f + (i % 2) * 0.12f;
+            GameObject ember = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ember.name = $"Ember_{i}";
+            ember.transform.SetParent(root.transform, false);
+            ember.transform.localPosition = new Vector3(Mathf.Cos(ea) * er, 0.07f, Mathf.Sin(ea) * er);
+            ember.transform.localScale = new Vector3(0.14f, 0.08f, 0.12f);
+            if (flameMat != null) ember.GetComponent<MeshRenderer>().sharedMaterial = flameMat;
+            Collider eCol = ember.GetComponent<Collider>();
+            if (eCol != null) Object.DestroyImmediate(eCol);
+        }
+
+        // 5 polan ulozonych w stos ogniska (2 dolne + 3 oparte w stozek)
         for (int i = 0; i < 2; i++)
         {
             GameObject log = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            log.name = $"Log_{i}";
+            log.name = $"BaseLog_{i}";
             log.transform.SetParent(root.transform, false);
-            log.transform.localPosition = new Vector3(0f, 0.14f, 0f);
-            log.transform.localRotation = Quaternion.Euler(90f, 45f + i * 90f, 0f);
-            log.transform.localScale = new Vector3(0.18f, 0.55f, 0.18f);
+            log.transform.localPosition = new Vector3(0f, 0.12f + i * 0.04f, 0f);
+            log.transform.localRotation = Quaternion.Euler(88f, 35f + i * 90f, 0f);
+            log.transform.localScale = new Vector3(0.16f, 0.56f, 0.16f);
+            if (woodMat != null) log.GetComponent<MeshRenderer>().sharedMaterial = woodMat;
+            Collider c = log.GetComponent<Collider>();
+            if (c != null) Object.DestroyImmediate(c);
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            float la = i * Mathf.PI * 2f / 3f + 0.4f;
+            GameObject log = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            log.name = $"TeepeeLog_{i}";
+            log.transform.SetParent(root.transform, false);
+            log.transform.localPosition = new Vector3(Mathf.Cos(la) * 0.18f, 0.25f, Mathf.Sin(la) * 0.18f);
+            log.transform.localRotation = Quaternion.Euler(62f, la * Mathf.Rad2Deg + 90f, 0f);
+            log.transform.localScale = new Vector3(0.14f, 0.52f, 0.14f);
             if (woodMat != null) log.GetComponent<MeshRenderer>().sharedMaterial = woodMat;
             Collider c = log.GetComponent<Collider>();
             if (c != null) Object.DestroyImmediate(c);
@@ -583,6 +641,187 @@ public static class MazePlaceholderBuilder
         seg.transform.localPosition = new Vector3(localX, height * 0.5f, 0);
         seg.transform.localScale = new Vector3(width, height, WallThickness);
         if (wallMat != null) seg.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+    }
+
+    private static void CreateLRoomPrefab(string roomName, Material floorMat, Material wallMat, (Vector2Int cell, PortDirection dir)[] doors)
+    {
+        float gridStep = RoomSize + CorridorLength; // 27m
+        float bigSize = RoomSize * 2f + CorridorLength; // 46m
+        float armBridgeLen = RoomSize + CorridorLength; // 27m
+        float halfGrid = gridStep * 0.5f; // 13.5m
+        float halfBig = bigSize * 0.5f; // 23m
+        float innerEdge = halfGrid - RoomSize * 0.5f; // 4m (z drugiej strony -4m)
+
+        GameObject root = new GameObject(roomName);
+
+        // Podloga poziomego ramienia (0,0) + (1,0)
+        GameObject floorBottom = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floorBottom.name = "Floor_BottomArm";
+        floorBottom.transform.SetParent(root.transform, false);
+        floorBottom.transform.localPosition = new Vector3(0f, -0.1f, -halfGrid);
+        floorBottom.transform.localScale = new Vector3(bigSize, 0.2f, RoomSize);
+        if (floorMat != null) floorBottom.GetComponent<MeshRenderer>().sharedMaterial = floorMat;
+
+        // Podloga pionowego ramienia (0,1) + lacznik do (0,0)
+        GameObject floorTop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floorTop.name = "Floor_TopArm";
+        floorTop.transform.SetParent(root.transform, false);
+        floorTop.transform.localPosition = new Vector3(-halfGrid, -0.1f, RoomSize * 0.5f);
+        floorTop.transform.localScale = new Vector3(RoomSize, 0.2f, armBridgeLen);
+        if (floorMat != null) floorTop.GetComponent<MeshRenderer>().sharedMaterial = floorMat;
+
+        // Filar na wewnetrznym narozniku L (dodatkowa oslona)
+        GameObject cornerPillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cornerPillar.name = "LRoom_CornerPillar";
+        cornerPillar.transform.SetParent(root.transform, false);
+        cornerPillar.transform.localPosition = new Vector3(-halfGrid + 3.2f, WallHeight * 0.5f, -halfGrid + 3.2f);
+        cornerPillar.transform.localScale = new Vector3(2.2f, WallHeight, 2.2f);
+        if (wallMat != null) cornerPillar.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+        // 1. Sciana poludniowa (dluga: 46m na z = -23)
+        BuildLWallEdge(root.transform, "Wall_South", new Vector3(0f, 0f, -halfBig), 180f, bigSize,
+            PortDirection.South, doors, gridStep, wallMat);
+
+        // 2. Sciana zachodnia (dluga: 46m na x = -23)
+        BuildLWallEdge(root.transform, "Wall_West", new Vector3(-halfBig, 0f, 0f), 270f, bigSize,
+            PortDirection.West, doors, gridStep, wallMat);
+
+        // 3. Sciana polnocna komorki (0,1) (19m na x = -13.5, z = +23)
+        BuildLWallEdge(root.transform, "Wall_North_Top", new Vector3(-halfGrid, 0f, halfBig), 0f, RoomSize,
+            PortDirection.North, doors, gridStep, wallMat, cellFilter: new Vector2Int(0, 1));
+
+        // 4. Sciana wschodnia komorki (0,1) + lacznik (27m na x = -4, z = +9.5)
+        BuildLWallEdge(root.transform, "Wall_East_Inner", new Vector3(-innerEdge, 0f, RoomSize * 0.5f), 90f, armBridgeLen,
+            PortDirection.East, doors, gridStep, wallMat, cellFilter: new Vector2Int(0, 1));
+
+        // 5. Sciana polnocna komorki (1,0) + lacznik (27m na x = +9.5, z = -4)
+        BuildLWallEdge(root.transform, "Wall_North_Inner", new Vector3(RoomSize * 0.5f, 0f, -innerEdge), 0f, armBridgeLen,
+            PortDirection.North, doors, gridStep, wallMat, cellFilter: new Vector2Int(1, 0));
+
+        // 6. Sciana wschodnia komorki (1,0) (19m na x = +23, z = -13.5)
+        BuildLWallEdge(root.transform, "Wall_East_Right", new Vector3(halfBig, 0f, -halfGrid), 90f, RoomSize,
+            PortDirection.East, doors, gridStep, wallMat, cellFilter: new Vector2Int(1, 0));
+
+        string prefabPath = $"{PrefabsFolder}/{roomName}.prefab";
+        PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+    }
+
+    private static void BuildLWallEdge(Transform parent, string wallName, Vector3 wallPos, float yRot, float length,
+        PortDirection wallDir, (Vector2Int cell, PortDirection dir)[] doors, float gridStep, Material wallMat, Vector2Int? cellFilter = null)
+    {
+        Quaternion invWallRot = Quaternion.Inverse(Quaternion.Euler(0, yRot, 0));
+        System.Collections.Generic.List<float> doorLocalXs = new System.Collections.Generic.List<float>();
+
+        foreach (var d in doors)
+        {
+            if (d.dir != wallDir) continue;
+            if (cellFilter.HasValue && d.cell != cellFilter.Value) continue;
+
+            Vector3 cellRelPos = new Vector3((d.cell.x - 0.5f) * gridStep, 0f, (d.cell.y - 0.5f) * gridStep);
+            Vector3 localInWall = invWallRot * (cellRelPos - wallPos);
+            doorLocalXs.Add(localInWall.x);
+        }
+        doorLocalXs.Sort();
+
+        BuildSegmentedWall(parent, wallName, wallPos, yRot, length, doorLocalXs, wallMat);
+    }
+
+    private static void GenerateFloorPresets(Material stoneMat, Material woodMat)
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        string presetsFolder = "Assets/Resources/FloorPresets";
+        if (!AssetDatabase.IsValidFolder(presetsFolder))
+            AssetDatabase.CreateFolder("Assets/Resources", "FloorPresets");
+
+        // Preset 1: 4 kamienne filary w bezpiecznej odleglosci od drzwi
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_Pillars.prefab", root =>
+        {
+            float[] coords = { -4.4f, 4.4f };
+            int idx = 1;
+            foreach (float x in coords)
+            {
+                foreach (float z in coords)
+                {
+                    GameObject p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    p.name = $"Pillar_{idx++}";
+                    p.transform.SetParent(root.transform, false);
+                    p.transform.localPosition = new Vector3(x, WallHeight * 0.5f, z);
+                    p.transform.localScale = new Vector3(1.8f, WallHeight, 1.8f);
+                    if (stoneMat != null) p.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+                }
+            }
+        });
+
+        // Preset 2: Drewniane skrzynie i stolik na srodku
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_Crates.prefab", root =>
+        {
+            Vector3[] cratePos =
+            {
+                new Vector3(-1.4f, 0.7f, 0.9f),
+                new Vector3(-0.1f, 0.55f, 1.6f),
+                new Vector3(1.8f, 0.85f, -1.2f),
+                new Vector3(1.4f, 2.0f, -1.1f)
+            };
+            Vector3[] crateScale =
+            {
+                new Vector3(1.4f, 1.4f, 1.4f),
+                new Vector3(1.1f, 1.1f, 1.1f),
+                new Vector3(1.7f, 1.7f, 1.5f),
+                new Vector3(1.0f, 0.9f, 1.0f)
+            };
+            float[] crateRot = { 12f, -24f, 8f, 35f };
+            for (int i = 0; i < cratePos.Length; i++)
+            {
+                GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                c.name = $"Crate_{i + 1}";
+                c.transform.SetParent(root.transform, false);
+                c.transform.localPosition = cratePos[i];
+                c.transform.localScale = crateScale[i];
+                c.transform.localRotation = Quaternion.Euler(0f, crateRot[i], 0f);
+                if (woodMat != null) c.GetComponent<MeshRenderer>().sharedMaterial = woodMat;
+            }
+        });
+
+        // Preset 3: Niski gruz / zwalone kamienie (mozna sie skradac lub wspinac)
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_Rubble.prefab", root =>
+        {
+            Vector3[] rubblePos =
+            {
+                new Vector3(-2.6f, 0.45f, -2.0f),
+                new Vector3(2.8f, 0.6f, 2.4f),
+                new Vector3(0.4f, 0.35f, -3.1f),
+                new Vector3(-3.2f, 0.9f, 2.6f)
+            };
+            Vector3[] rubbleScale =
+            {
+                new Vector3(2.4f, 0.9f, 1.6f),
+                new Vector3(2.0f, 1.2f, 2.2f),
+                new Vector3(1.5f, 0.7f, 1.3f),
+                new Vector3(1.6f, 1.8f, 1.6f)
+            };
+            float[] rubbleRot = { 28f, -15f, 45f, 10f };
+            for (int i = 0; i < rubblePos.Length; i++)
+            {
+                GameObject r = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                r.name = $"Rubble_{i + 1}";
+                r.transform.SetParent(root.transform, false);
+                r.transform.localPosition = rubblePos[i];
+                r.transform.localScale = rubbleScale[i];
+                r.transform.localRotation = Quaternion.Euler(0f, rubbleRot[i], 0f);
+                if (stoneMat != null) r.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+            }
+        });
+    }
+
+    private static void CreateFloorPresetPrefab(string prefabPath, System.Action<GameObject> buildContents)
+    {
+        if (File.Exists(prefabPath)) return; // Nie nadpisuj wlasnych zmian uzytkownika
+        GameObject root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        buildContents?.Invoke(root);
+        PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
     }
 }
 #endif

@@ -324,6 +324,8 @@ public class PlayerDeathUI : MonoBehaviour
         CreateActionButton(goPanel.transform, "RestartButton", "RESTART", new Vector2(-120f, 20f), RestartScene);
         // Przycisk MAIN MENU (po prawej)
         CreateActionButton(goPanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(120f, 20f), GoToMainMenu);
+
+        UIButtonAudio.AttachAllIn(canvas.transform);
     }
 
     private void CreateActionButton(Transform parent, string name, string label, Vector2 anchoredPos, UnityEngine.Events.UnityAction onClick)

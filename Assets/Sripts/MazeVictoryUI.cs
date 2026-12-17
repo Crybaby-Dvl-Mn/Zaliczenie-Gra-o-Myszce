@@ -113,6 +113,8 @@ public class MazeVictoryUI : MonoBehaviour
 
         CreateVictoryButton(root.transform, "RestartButton", "PLAY AGAIN", new Vector2(-130f, -85f), RestartLevel);
         CreateVictoryButton(root.transform, "MainMenuButton", "MAIN MENU", new Vector2(130f, -85f), GoToMainMenu);
+
+        UIButtonAudio.AttachAllIn(canvas.transform);
     }
 
     private void CreateVictoryButton(Transform parent, string name, string label, Vector2 anchoredPos, UnityEngine.Events.UnityAction onClick)

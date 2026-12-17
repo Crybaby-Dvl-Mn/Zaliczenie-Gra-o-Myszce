@@ -19,8 +19,14 @@ public class RetroMainMenuUI : MonoBehaviour
     private Canvas menuCanvas;
     private GameObject mainMenuPanel;
     private GameObject controlsPanel;
+    private GameObject settingsPanel;
     private GameObject loadingPanel;
     private GameObject pausePanel;
+
+    private TextMeshProUGUI pebblesToggleLabel;
+    private TextMeshProUGUI staminaToggleLabel;
+    private TextMeshProUGUI volumeValueLabel;
+    private TextMeshProUGUI sensValueLabel;
 
     private Image loadingBarFill;
     private TextMeshProUGUI loadingStatusText;
@@ -118,6 +124,7 @@ public class RetroMainMenuUI : MonoBehaviour
 
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
         if (controlsPanel != null) controlsPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         if (loadingPanel != null) loadingPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
 
@@ -138,6 +145,7 @@ public class RetroMainMenuUI : MonoBehaviour
 
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (controlsPanel != null) controlsPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
         if (loadingPanel != null) loadingPanel.SetActive(true);
 
@@ -192,12 +200,14 @@ public class RetroMainMenuUI : MonoBehaviour
         controlsOpenedFromPause = fromPause;
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         if (controlsPanel != null) controlsPanel.SetActive(true);
     }
 
     private void CloseControls()
     {
         if (controlsPanel != null) controlsPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         if (controlsOpenedFromPause)
         {
             if (pausePanel != null) pausePanel.SetActive(true);
@@ -206,6 +216,16 @@ public class RetroMainMenuUI : MonoBehaviour
         {
             if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
         }
+    }
+
+    private void OpenSettings(bool fromPause)
+    {
+        controlsOpenedFromPause = fromPause;
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (pausePanel != null) pausePanel.SetActive(false);
+        if (controlsPanel != null) controlsPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(true);
+        RefreshSettingsLabels();
     }
 
     private void ReturnToMainMenu()
@@ -244,14 +264,15 @@ public class RetroMainMenuUI : MonoBehaviour
         mainMenuPanel = CreateFullScreenBackdrop(canvasObj.transform, "MainMenuPanel", Color.black);
         BuildScanlines(mainMenuPanel.transform);
 
-        RectTransform box = CreateRetroBox(mainMenuPanel.transform, "MainMenuBox", new Vector2(680f, 500f));
-        CreateTitleText(box, gameTitle, 66f, new Color(0.86f, 0.72f, 0.42f, 1f), new Vector2(0f, 155f));
+        RectTransform box = CreateRetroBox(mainMenuPanel.transform, "MainMenuBox", new Vector2(680f, 540f));
+        CreateTitleText(box, gameTitle, 66f, new Color(0.86f, 0.72f, 0.42f, 1f), new Vector2(0f, 175f));
 
-        CreateRetroButton(box, "PLAY", new Vector2(0f, 25f), new Vector2(320f, 58f), OnPlayClicked);
-        CreateRetroButton(box, "CONTROLS", new Vector2(0f, -53f), new Vector2(320f, 58f), () => OpenControls(false));
-        CreateRetroButton(box, "QUIT", new Vector2(0f, -131f), new Vector2(320f, 58f), QuitGame);
+        CreateRetroButton(box, "PLAY", new Vector2(0f, 55f), new Vector2(320f, 54f), OnPlayClicked);
+        CreateRetroButton(box, "SETTINGS", new Vector2(0f, -15f), new Vector2(320f, 54f), () => OpenSettings(false));
+        CreateRetroButton(box, "CONTROLS", new Vector2(0f, -85f), new Vector2(320f, 54f), () => OpenControls(false));
+        CreateRetroButton(box, "QUIT", new Vector2(0f, -155f), new Vector2(320f, 54f), QuitGame);
 
-        CreateSubtitleText(box, "CATACOMBS EDITION  //  VER 0.1", 14f, new Color(0.48f, 0.42f, 0.34f, 1f), new Vector2(0f, -210f));
+        CreateSubtitleText(box, "CATACOMBS EDITION  //  VER 0.1", 14f, new Color(0.48f, 0.42f, 0.34f, 1f), new Vector2(0f, -225f));
 
         // 2. Ekran sterowania (Controls)
         controlsPanel = CreateFullScreenBackdrop(canvasObj.transform, "ControlsPanel", Color.black);
@@ -266,7 +287,8 @@ public class RetroMainMenuUI : MonoBehaviour
             "CTRL          -  Crouch / Slide (while sprinting)\n" +
             "SPACE         -  Climb low obstacles\n" +
             "HOLD X        -  Sniff for Cheese\n" +
-            "E             -  Take Cheese / Tear Wall Note / Open Door\n" +
+            "Q + HOLD LMB  -  Aim & Throw Pebble (Experimental)\n" +
+            "E             -  Take Item / Tear Note / Open Door\n" +
             "I             -  Inventory & Notebook\n" +
             "TAB           -  Expand Minimap\n" +
             "ESC           -  Pause Menu";
@@ -328,13 +350,169 @@ public class RetroMainMenuUI : MonoBehaviour
         pausePanel = CreateFullScreenBackdrop(canvasObj.transform, "PausePanel", new Color(0.02f, 0.02f, 0.04f, 0.85f));
         BuildScanlines(pausePanel.transform);
 
-        RectTransform pauseBox = CreateRetroBox(pausePanel.transform, "PauseBox", new Vector2(500f, 440f));
-        CreateTitleText(pauseBox, "PAUSED", 48f, new Color(0.96f, 0.77f, 0.25f, 1f), new Vector2(0f, 150f));
-        CreateRetroButton(pauseBox, "RESUME", new Vector2(0f, 52f), new Vector2(300f, 54f), () => SetPaused(false));
-        CreateRetroButton(pauseBox, "CONTROLS", new Vector2(0f, -18f), new Vector2(300f, 54f), () => OpenControls(true));
-        CreateRetroButton(pauseBox, "MAIN MENU", new Vector2(0f, -88f), new Vector2(300f, 54f), ReturnToMainMenu);
-        CreateRetroButton(pauseBox, "QUIT", new Vector2(0f, -158f), new Vector2(300f, 54f), QuitGame);
+        RectTransform pauseBox = CreateRetroBox(pausePanel.transform, "PauseBox", new Vector2(500f, 500f));
+        CreateTitleText(pauseBox, "PAUSED", 48f, new Color(0.96f, 0.77f, 0.25f, 1f), new Vector2(0f, 175f));
+        CreateRetroButton(pauseBox, "RESUME", new Vector2(0f, 82f), new Vector2(300f, 52f), () => SetPaused(false));
+        CreateRetroButton(pauseBox, "SETTINGS", new Vector2(0f, 16f), new Vector2(300f, 52f), () => OpenSettings(true));
+        CreateRetroButton(pauseBox, "CONTROLS", new Vector2(0f, -50f), new Vector2(300f, 52f), () => OpenControls(true));
+        CreateRetroButton(pauseBox, "MAIN MENU", new Vector2(0f, -116f), new Vector2(300f, 52f), ReturnToMainMenu);
+        CreateRetroButton(pauseBox, "QUIT", new Vector2(0f, -182f), new Vector2(300f, 52f), QuitGame);
         pausePanel.SetActive(false);
+
+        BuildSettingsPanel(canvasObj.transform);
+
+        UIButtonAudio.AttachAllIn(canvasObj.transform);
+    }
+
+    private void BuildSettingsPanel(Transform parent)
+    {
+        GameSettings.EnsureLoaded();
+
+        settingsPanel = CreateFullScreenBackdrop(parent, "SettingsPanel", Color.black);
+        BuildScanlines(settingsPanel.transform);
+
+        RectTransform box = CreateRetroBox(settingsPanel.transform, "SettingsBox", new Vector2(720f, 560f));
+        CreateTitleText(box, "SETTINGS", 44f, new Color(0.86f, 0.72f, 0.42f, 1f), new Vector2(0f, 215f));
+
+        // 1. Master Volume
+        volumeValueLabel = CreateRetroSlider(box, "MASTER VOLUME", new Vector2(0f, 128f), 0f, 1f, GameSettings.MasterVolume, val =>
+        {
+            GameSettings.MasterVolume = val;
+            RefreshSettingsLabels();
+        });
+
+        // 2. Mouse Sensitivity
+        sensValueLabel = CreateRetroSlider(box, "MOUSE SENSITIVITY", new Vector2(0f, 48f), 0.5f, 8f, GameSettings.MouseSensitivity, val =>
+        {
+            GameSettings.MouseSensitivity = val;
+            RefreshSettingsLabels();
+        });
+
+        // 3. Sekcja Eksperymentalna
+        CreateSubtitleText(box, "EXPERIMENTAL MECHANICS", 18f, new Color(0.82f, 0.26f, 0.22f, 1f), new Vector2(0f, -28f));
+
+        CreateRetroButton(box, "THROWABLE PEBBLES: ON", new Vector2(0f, -82f), new Vector2(460f, 48f), () =>
+        {
+            GameSettings.ExperimentalPebblesEnabled = !GameSettings.ExperimentalPebblesEnabled;
+            RefreshSettingsLabels();
+        });
+        Transform toggleBtn = box.Find("Btn_THROWABLE PEBBLES: ON");
+        if (toggleBtn != null)
+            pebblesToggleLabel = toggleBtn.Find("Label")?.GetComponent<TextMeshProUGUI>();
+
+        CreateRetroButton(box, "STAMINA BAR: ON", new Vector2(0f, -140f), new Vector2(460f, 48f), () =>
+        {
+            GameSettings.ExperimentalStaminaEnabled = !GameSettings.ExperimentalStaminaEnabled;
+            RefreshSettingsLabels();
+        });
+        Transform staminaBtn = box.Find("Btn_STAMINA BAR: ON");
+        if (staminaBtn != null)
+            staminaToggleLabel = staminaBtn.Find("Label")?.GetComponent<TextMeshProUGUI>();
+
+        CreateRetroButton(box, "BACK", new Vector2(0f, -215f), new Vector2(260f, 52f), CloseControls);
+        RefreshSettingsLabels();
+        settingsPanel.SetActive(false);
+    }
+
+    private TextMeshProUGUI CreateRetroSlider(Transform parent, string title, Vector2 pos, float min, float max, float initialValue, UnityEngine.Events.UnityAction<float> onChanged)
+    {
+        GameObject row = new GameObject($"SliderRow_{title}", typeof(RectTransform));
+        row.transform.SetParent(parent, false);
+        RectTransform rowRt = row.GetComponent<RectTransform>();
+        rowRt.anchorMin = new Vector2(0.5f, 0.5f);
+        rowRt.anchorMax = new Vector2(0.5f, 0.5f);
+        rowRt.anchoredPosition = pos;
+        rowRt.sizeDelta = new Vector2(560f, 64f);
+
+        GameObject lblObj = new GameObject("Label", typeof(RectTransform));
+        lblObj.transform.SetParent(row.transform, false);
+        RectTransform lblRt = lblObj.GetComponent<RectTransform>();
+        lblRt.anchorMin = new Vector2(0f, 0.55f);
+        lblRt.anchorMax = new Vector2(0.7f, 1f);
+        lblRt.offsetMin = Vector2.zero;
+        lblRt.offsetMax = Vector2.zero;
+        TextMeshProUGUI lblTmp = lblObj.AddComponent<TextMeshProUGUI>();
+        lblTmp.text = title;
+        lblTmp.fontSize = 18f;
+        lblTmp.fontStyle = FontStyles.Bold;
+        lblTmp.color = new Color(0.92f, 0.85f, 0.68f, 1f);
+        lblTmp.alignment = TextAlignmentOptions.MidlineLeft;
+
+        GameObject valObj = new GameObject("Value", typeof(RectTransform));
+        valObj.transform.SetParent(row.transform, false);
+        RectTransform valRt = valObj.GetComponent<RectTransform>();
+        valRt.anchorMin = new Vector2(0.7f, 0.55f);
+        valRt.anchorMax = new Vector2(1f, 1f);
+        valRt.offsetMin = Vector2.zero;
+        valRt.offsetMax = Vector2.zero;
+        TextMeshProUGUI valTmp = valObj.AddComponent<TextMeshProUGUI>();
+        valTmp.fontSize = 18f;
+        valTmp.fontStyle = FontStyles.Bold;
+        valTmp.color = Color.white;
+        valTmp.alignment = TextAlignmentOptions.MidlineRight;
+
+        GameObject slObj = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
+        slObj.transform.SetParent(row.transform, false);
+        RectTransform slRt = slObj.GetComponent<RectTransform>();
+        slRt.anchorMin = new Vector2(0f, 0.08f);
+        slRt.anchorMax = new Vector2(1f, 0.44f);
+        slRt.offsetMin = Vector2.zero;
+        slRt.offsetMax = Vector2.zero;
+
+        GameObject bgObj = new GameObject("Background", typeof(RectTransform), typeof(Image));
+        bgObj.transform.SetParent(slObj.transform, false);
+        RectTransform bgRt = bgObj.GetComponent<RectTransform>();
+        bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one;
+        bgRt.offsetMin = Vector2.zero; bgRt.offsetMax = Vector2.zero;
+        bgObj.GetComponent<Image>().color = new Color(0.14f, 0.12f, 0.11f, 1f);
+
+        GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
+        fillArea.transform.SetParent(slObj.transform, false);
+        RectTransform faRt = fillArea.GetComponent<RectTransform>();
+        faRt.anchorMin = Vector2.zero; faRt.anchorMax = Vector2.one;
+        faRt.offsetMin = Vector2.zero; faRt.offsetMax = Vector2.zero;
+
+        GameObject fillObj = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillObj.transform.SetParent(fillArea.transform, false);
+        RectTransform fillRt = fillObj.GetComponent<RectTransform>();
+        fillRt.anchorMin = Vector2.zero; fillRt.anchorMax = Vector2.one;
+        fillRt.offsetMin = Vector2.zero; fillRt.offsetMax = Vector2.zero;
+        fillObj.GetComponent<Image>().color = new Color(0.82f, 0.56f, 0.15f, 1f);
+
+        GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+        handleArea.transform.SetParent(slObj.transform, false);
+        RectTransform haRt = handleArea.GetComponent<RectTransform>();
+        haRt.anchorMin = Vector2.zero; haRt.anchorMax = Vector2.one;
+        haRt.offsetMin = Vector2.zero; haRt.offsetMax = Vector2.zero;
+
+        GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+        handleObj.transform.SetParent(handleArea.transform, false);
+        RectTransform hRt = handleObj.GetComponent<RectTransform>();
+        hRt.sizeDelta = new Vector2(16f, 28f);
+        handleObj.GetComponent<Image>().color = new Color(0.95f, 0.85f, 0.55f, 1f);
+
+        Slider slider = slObj.GetComponent<Slider>();
+        slider.fillRect = fillRt;
+        slider.handleRect = hRt;
+        slider.targetGraphic = handleObj.GetComponent<Image>();
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.value = initialValue;
+        slider.onValueChanged.AddListener(onChanged);
+
+        return valTmp;
+    }
+
+    private void RefreshSettingsLabels()
+    {
+        if (volumeValueLabel != null)
+            volumeValueLabel.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
+        if (sensValueLabel != null)
+            sensValueLabel.text = $"{GameSettings.MouseSensitivity:F1}";
+        if (pebblesToggleLabel != null)
+            pebblesToggleLabel.text = $"THROWABLE PEBBLES: {(GameSettings.ExperimentalPebblesEnabled ? "ON" : "OFF")}";
+        if (staminaToggleLabel != null)
+            staminaToggleLabel.text = $"STAMINA BAR: {(GameSettings.ExperimentalStaminaEnabled ? "ON" : "OFF")}";
     }
 
     private GameObject CreateFullScreenBackdrop(Transform parent, string name, Color color)

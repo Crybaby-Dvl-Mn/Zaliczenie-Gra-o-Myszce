@@ -48,6 +48,7 @@ GameObject:
   - component: {fileID: 7358771742965161663}
   - component: {fileID: 335698287547841612}
   - component: {fileID: 5054416374866354612}
+  - component: {fileID: 4883356398829582418}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -198,7 +199,14 @@ MonoBehaviour:
   crouchStrafe: 1.5
   acceleration: 8
   rotationSpeed: 10
+  autoTurnAngleThreshold: 60
+  autoTurnSpeed: 6
   sprintSpinUpTime: 0.5
+  slideDuration: 0.75
+  slideInitialSpeed: 7.2
+  minSlideTriggerSpeed: 3.6
+  slideSteerFactor: 0.25
+  slideCooldown: 0.6
   sprintHeight: 1.5
   crouchHeight: 1.3
   heightChangeSpeed: 10
@@ -260,3 +268,36 @@ MonoBehaviour:
   crouchNoiseInterval: 2
   crouchNoiseRadius: 3
   interactionNoiseRadius: 10
+--- !u!114 &4883356398829582418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5690374062862552628}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d136edd2aed1d7449bb8c314b1d5fabb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFootstepAudio
+  stoneFootstepClips:
+  - {fileID: 8300000, guid: 72b3e4cc0b84ac3438a2e2d5ae7183a8, type: 3}
+  - {fileID: 8300000, guid: 2a55ecb6cc78d5d4b87d1f8e91da0c1f, type: 3}
+  - {fileID: 8300000, guid: 6e788dc86fae94449bb4f686b09da2d4, type: 3}
+  - {fileID: 8300000, guid: 114ecc13fc5a5834495f5cde08cf439a, type: 3}
+  - {fileID: 8300000, guid: 8ae6ba886cc080b4cb6091ab6cd9e995, type: 3}
+  slideClothClips:
+  - {fileID: 8300000, guid: db19c215c373d46489639c2c28c35b3d, type: 3}
+  - {fileID: 8300000, guid: 0dbd1626c3aff564889c8b391342ef69, type: 3}
+  - {fileID: 8300000, guid: 316900c71a219f54794280f3102e26b8, type: 3}
+  - {fileID: 8300000, guid: 8ebd4011c8117e047aff1fd49b74562d, type: 3}
+  walkStepInterval: 0.42
+  sprintStepInterval: 0.25
+  crouchStepInterval: 0.58
+  walkVolume: 0.36
+  sprintVolume: 0.55
+  crouchVolume: 0.18
+  slideVolume: 0.48
+  walkPitchRange: {x: 1.48, y: 1.68}
+  sprintPitchRange: {x: 1.56, y: 1.82}
+  crouchPitchRange: {x: 1.38, y: 1.54}

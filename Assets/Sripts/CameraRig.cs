@@ -70,11 +70,18 @@ public class CameraRig : MonoBehaviour
     public float climbLookLimit = 45f;
     public float climbTransitionSpeed = 15f;
 
+    [Header("Screen Shake (Strach przed kotem)")]
+    public float maxFearShakePos = 0.085f;
+    public float maxFearShakeRoll = 1.6f;
+    public float fearShakeFrequency = 22f;
+
     public float CurrentYaw => smoothedYaw;
     public bool IsFPSReady { get; private set; }
     public bool ForceSniffFPS { get; set; }
+    public bool ForcePebbleFPS { get; set; }
     public bool IsInventoryOpen { get; set; }
-    public bool IsFPSMode => isInSprintView || isCrouching || isClimbing || ForceSniffFPS;
+    public float FearShakeIntensity { get; set; }
+    public bool IsFPSMode => isInSprintView || isCrouching || isClimbing || ForceSniffFPS || ForcePebbleFPS;
 
     private float currentYaw;
     private float currentPitch = 20f;
@@ -107,6 +114,9 @@ public class CameraRig : MonoBehaviour
 
     void Start()
     {
+        GameSettings.EnsureLoaded();
+        mouseSensitivity = GameSettings.MouseSensitivity;
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
@@ -129,6 +139,21 @@ public class CameraRig : MonoBehaviour
         {
             cam.fieldOfView = fovTPS;
             cam.nearClipPlane = 0.06f;
+        }
+
+        if (FindFirstObjectByType<FearEffectsController>() == null)
+        {
+            gameObject.AddComponent<FearEffectsController>();
+        }
+
+        if (FindFirstObjectByType<PlayerDamageEffectsUI>() == null)
+        {
+            gameObject.AddComponent<PlayerDamageEffectsUI>();
+        }
+
+        if (FindFirstObjectByType<PebbleThrowController>() == null)
+        {
+            gameObject.AddComponent<PebbleThrowController>();
         }
 
         bool needsRenderers = fadeRenderers == null || fadeRenderers.Length == 0;
@@ -183,8 +208,25 @@ public class CameraRig : MonoBehaviour
         HandleMouseLook();
         HandleCameraPosition();
         HandleHeadBob();
+        ApplyFearScreenShake();
         HandleFade();
         HandleFOV();
+    }
+
+    void ApplyFearScreenShake()
+    {
+        if (IsInventoryOpen || FearShakeIntensity <= 0.005f) return;
+
+        float t = Time.time * fearShakeFrequency;
+        float strength = FearShakeIntensity * FearShakeIntensity;
+
+        float nx = (Mathf.PerlinNoise(t, 11.3f) - 0.5f) * 2f;
+        float ny = (Mathf.PerlinNoise(27.7f, t) - 0.5f) * 2f;
+        float nr = (Mathf.PerlinNoise(t * 0.8f, 43.1f) - 0.5f) * 2f;
+
+        Vector3 offset = (transform.right * nx + transform.up * ny) * (maxFearShakePos * strength);
+        transform.position += offset;
+        transform.rotation = transform.rotation * Quaternion.Euler(ny * maxFearShakeRoll * 0.5f * strength, 0f, nr * maxFearShakeRoll * strength);
     }
 
     void HandleMouseLook()
@@ -235,7 +277,7 @@ public class CameraRig : MonoBehaviour
             isInSprintView = false;
         }
 
-        bool useFPS = isInSprintView || isCrouching || ForceSniffFPS;
+        bool useFPS = isInSprintView || isCrouching || ForceSniffFPS || ForcePebbleFPS;
         fpsBlend = Mathf.SmoothDamp(fpsBlend, useFPS ? 1f : 0f, ref fpsBlendVelocity, fpsTransitionSmoothTime);
 
         // 1. Wyliczenie pozycji i rotacji TPS (z asymetrycznym unikaniem scian)
@@ -280,7 +322,7 @@ public class CameraRig : MonoBehaviour
 
         // 2. Wyliczenie pozycji i rotacji FPS
         Vector3 fpsPos = GetAnchorPosition();
-        float targetFpsPitch = (isCrouching || ForceSniffFPS) ? smoothedPitch : 0f;
+        float targetFpsPitch = (isCrouching || ForceSniffFPS || ForcePebbleFPS) ? smoothedPitch : 0f;
         Quaternion fpsRot = Quaternion.Euler(targetFpsPitch, smoothedYaw, 0f);
 
         // 3. Plynne mieszanie (Blend) miedzy TPS a FPS - brak skokow przy scianach i niskich framugach

@@ -83,16 +83,24 @@ public class MazeGenerator : MonoBehaviour
             // FAZA 2: Rozgalezienia
             GenerateBranches(relaxConstraints);
 
+            // Jesli sciezka krytyczna byla otoczona i nie miala pasa 3x3, dostawiamy MazeEndRoom na najdalszym krancu labiryntu
+            if (mazeEndRoomInstance == null)
+            {
+                TryPlaceMazeEndRoom(uniqueRooms);
+            }
+
             // FAZA 3: Walidacja
-            bool isValid = ValidateMaze();
+            bool isValid = ValidateMaze() && mazeEndRoomInstance != null;
             if (isValid)
             {
                 relaxedConstraintsUsed = relaxConstraints;
                 InstantiateRoomsVisuals();
+                InstantiateFloorPresets();
                 InstantiateCorridors();
                 SealUnconnectedPorts();
                 InstantiateTorches();
                 InstantiateWallNotes();
+                InstantiatePebbles();
                 totalRoomsGenerated = uniqueRooms.Count;
 
                 string softMsg = relaxConstraints ? " [Uzyto miekkich warunkow]" : "";
@@ -127,6 +135,8 @@ public class MazeGenerator : MonoBehaviour
         safeRooms.Clear();
         keyRoom1Instance = null;
         keyRoom2Instance = null;
+        mazeEndRoomInstance = null;
+        reservedEndCells.Clear();
         totalRoomsGenerated = 0;
         bigRoomsGenerated = 0;
     }
@@ -149,6 +159,11 @@ public class MazeGenerator : MonoBehaviour
 
     private bool IsPositionAllowed(Vector2Int pos)
     {
+        if (reservedEndCells.Contains(pos))
+        {
+            return false;
+        }
+
         if (config.useGridBounds)
         {
             if (Mathf.Abs(pos.x) > config.gridExtentX || Mathf.Abs(pos.y) > config.gridExtentZ)
@@ -176,19 +191,17 @@ public class MazeGenerator : MonoBehaviour
         return true;
     }
 
-    private bool CanFitFootprint(Vector2Int anchorPos, Vector2Int size)
+    private bool CanFitFootprint(Vector2Int anchorPos, RoomTemplate candidate, int rot)
     {
         if (config.maxTotalRooms > 0 && uniqueRooms.Count + 1 > config.maxTotalRooms)
             return false;
 
-        for (int x = 0; x < size.x; x++)
+        List<Vector2Int> localCells = candidate.GetOccupiedCellsForRotation(rot);
+        for (int i = 0; i < localCells.Count; i++)
         {
-            for (int y = 0; y < size.y; y++)
-            {
-                Vector2Int cell = new Vector2Int(anchorPos.x + x, anchorPos.y + y);
-                if (grid.ContainsKey(cell)) return false;
-                if (!IsPositionAllowed(cell)) return false;
-            }
+            Vector2Int cell = anchorPos + localCells[i];
+            if (grid.ContainsKey(cell)) return false;
+            if (!IsPositionAllowed(cell)) return false;
         }
         return true;
     }
@@ -213,7 +226,7 @@ public class MazeGenerator : MonoBehaviour
             if (!p.allowMazeConnection || p.direction != requiredEntryDir) continue;
 
             Vector2Int candidateAnchor = entryCell - p.cellOffset;
-            if (CanFitFootprint(candidateAnchor, size))
+            if (CanFitFootprint(candidateAnchor, candidate, rot))
             {
                 anchorPos = candidateAnchor;
                 return true;
@@ -376,29 +389,44 @@ public class MazeGenerator : MonoBehaviour
 
         if (keyRoom2Instance != null)
         {
-            TryPlaceMazeEndRoom();
+            TryPlaceMazeEndRoom(criticalPath);
         }
 
-        return keyRoom2Instance != null && mazeEndRoomInstance != null;
+        return keyRoom2Instance != null;
     }
 
     private PlacedRoom mazeEndRoomInstance;
+    private PortDirection mazeEndDoorWallDir = PortDirection.North;
+    private HashSet<Vector2Int> reservedEndCells = new HashSet<Vector2Int>();
 
-    private bool TryPlaceMazeEndRoom()
+    private bool TryPlaceMazeEndRoom(List<PlacedRoom> candidateAnchors)
     {
-        mazeEndRoomInstance = null;
+        if (mazeEndRoomInstance != null) return true;
         List<RoomTemplate> endCandidates = config.GetTemplatesByTag(RoomTag.MazeEndRoom);
-        if (endCandidates == null || endCandidates.Count == 0) return false;
+        if (endCandidates == null || endCandidates.Count == 0 || candidateAnchors == null) return false;
 
-        // Szukamy wolnego portu od konca sciezki krytycznej (najblizej KeyRoom2)
-        for (int idx = criticalPath.Count - 1; idx >= 0; idx--)
+        // Sortujemy pokoje od najdalszych (od konca sciezki krytycznej / najdalej od KeyRoom1), zeby EndRoom wyladowal na koncu labiryntu
+        List<PlacedRoom> ordered = new List<PlacedRoom>(candidateAnchors);
+        ordered.Sort((a, b) =>
         {
-            PlacedRoom anchorRoom = criticalPath[idx];
+            int cmpDepth = b.depthFromStart.CompareTo(a.depthFromStart);
+            if (cmpDepth != 0) return cmpDepth;
+            return b.gridPosition.sqrMagnitude.CompareTo(a.gridPosition.sqrMagnitude);
+        });
+
+        foreach (PlacedRoom anchorRoom in ordered)
+        {
             if (anchorRoom == null || anchorRoom.template == null) continue;
-            if (anchorRoom.template.tag == RoomTag.SafeRoom) continue;
+            if (anchorRoom.template.tag == RoomTag.SafeRoom || anchorRoom.template.tag == RoomTag.MazeEndRoom) continue;
 
             var openPorts = anchorRoom.GetOpenPorts();
-            ShuffleList(openPorts);
+            // Preferujemy porty wychodzace na zewnatrz (dalej od srodka (0,0))
+            openPorts.Sort((p1, p2) =>
+            {
+                Vector2Int c1 = p1.worldCell + p1.dir.ToGridOffset();
+                Vector2Int c2 = p2.worldCell + p2.dir.ToGridOffset();
+                return c2.sqrMagnitude.CompareTo(c1.sqrMagnitude);
+            });
 
             foreach (var openPort in openPorts)
             {
@@ -420,17 +448,92 @@ public class MazeGenerator : MonoBehaviour
                         if (!TryComputeAnchorForEntry(candidate, rot, nextEntryCell, requiredEntryDir, out Vector2Int anchorPos))
                             continue;
 
-                        PlacedRoom endRoom = new PlacedRoom(anchorPos, candidate, rot, anchorRoom.depthFromStart + 1, isCritical: true);
-                        RegisterRoom(endRoom);
-                        anchorRoom.ConnectNeighborAtCells(fromCell, exitDir, endRoom, nextEntryCell);
-                        criticalPath.Add(endRoom);
-                        mazeEndRoomInstance = endRoom;
+                        PlacedRoom tempEndRoom = new PlacedRoom(anchorPos, candidate, rot, anchorRoom.depthFromStart + 1, isCritical: true);
+                        if (!TryFindClearZoneForEndRoom(tempEndRoom, exitDir, out PortDirection bestDoorDir, out List<Vector2Int> toReserve))
+                            continue;
+
+                        RegisterRoom(tempEndRoom);
+                        anchorRoom.ConnectNeighborAtCells(fromCell, exitDir, tempEndRoom, nextEntryCell);
+                        criticalPath.Add(tempEndRoom);
+                        mazeEndRoomInstance = tempEndRoom;
+                        mazeEndDoorWallDir = bestDoorDir;
+                        for (int r = 0; r < toReserve.Count; r++)
+                        {
+                            reservedEndCells.Add(toReserve[r]);
+                        }
                         return true;
                     }
                 }
             }
         }
 
+        return false;
+    }
+
+    private bool TryFindClearZoneForEndRoom(PlacedRoom endRoom, PortDirection preferredForwardDir, out PortDirection chosenDoorDir, out List<Vector2Int> zoneCells)
+    {
+        zoneCells = new List<Vector2Int>();
+        chosenDoorDir = preferredForwardDir;
+
+        // Najpierw sprawdzamy kierunek na wprost od wejscia, potem pozostale sciany
+        PortDirection[] allDirs = { PortDirection.North, PortDirection.East, PortDirection.South, PortDirection.West };
+        List<PortDirection> orderedDirs = new List<PortDirection> { preferredForwardDir };
+        for (int i = 0; i < allDirs.Length; i++)
+        {
+            if (allDirs[i] != preferredForwardDir) orderedDirs.Add(allDirs[i]);
+        }
+
+        foreach (PortDirection dir in orderedDirs)
+        {
+            // Sciana pod wielkie drzwi nie moze miec polaczenia ani portu wejsciowego
+            if (endRoom.HasWorldPortInDirection(dir, requireMazeConnection: false))
+                continue;
+
+            Vector2Int forward = dir.ToGridOffset();
+            Vector2Int side = new Vector2Int(-forward.y, forward.x);
+
+            List<Vector2Int> cells = new List<Vector2Int>(9);
+            bool clear = true;
+
+            // Pas szerokosci 3 komorek na glebokosc 3 komorek za sciana drzwi
+            for (int depth = 1; depth <= 3 && clear; depth++)
+            {
+                for (int s = -1; s <= 1; s++)
+                {
+                    Vector2Int checkPos = endRoom.gridPosition + forward * depth + side * s;
+                    if (grid.ContainsKey(checkPos) || IsInExclusionZone(checkPos))
+                    {
+                        clear = false;
+                        break;
+                    }
+                    cells.Add(checkPos);
+                }
+            }
+
+            if (clear)
+            {
+                chosenDoorDir = dir;
+                zoneCells = cells;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsInExclusionZone(Vector2Int pos)
+    {
+        if (exclusionZones.Count == 0) return false;
+        float gridStep = config.GetGridStep();
+        Vector3 worldCenter = new Vector3(pos.x * gridStep, 0f, pos.y * gridStep);
+        for (int i = 0; i < exclusionZones.Count; i++)
+        {
+            if (exclusionZones[i] != null && exclusionZones[i].gameObject.activeInHierarchy)
+            {
+                if (exclusionZones[i].OverlapsRoom(worldCenter, config.cellSize))
+                    return true;
+            }
+        }
         return false;
     }
 
@@ -913,18 +1016,21 @@ public class MazeGenerator : MonoBehaviour
             }
         }
 
-        // 3. Wielkie drzwi wyjsciowe na pelnej scianie
+        // 3. Wielkie drzwi wyjsciowe na pelnej scianie z gwarantowanym wolnym pasem 3x3 za nimi
         PortDirection[] allDirs = new PortDirection[] { PortDirection.North, PortDirection.East, PortDirection.South, PortDirection.West };
-        PortDirection chosenWall = PortDirection.North;
-        bool foundWall = false;
+        PortDirection chosenWall = mazeEndDoorWallDir;
+        bool foundWall = !room.HasWorldPortInDirection(mazeEndDoorWallDir, requireMazeConnection: false);
 
-        for (int d = 0; d < allDirs.Length; d++)
+        if (!foundWall)
         {
-            if (!room.HasWorldPortInDirection(allDirs[d], requireMazeConnection: false))
+            for (int d = 0; d < allDirs.Length; d++)
             {
-                chosenWall = allDirs[d];
-                foundWall = true;
-                break;
+                if (!room.HasWorldPortInDirection(allDirs[d], requireMazeConnection: false))
+                {
+                    chosenWall = allDirs[d];
+                    foundWall = true;
+                    break;
+                }
             }
         }
 
@@ -970,7 +1076,7 @@ public class MazeGenerator : MonoBehaviour
         pedColumn.transform.localPosition = new Vector3(0f, 0.40f, 0f);
         pedColumn.transform.localScale = new Vector3(0.9f, 0.40f, 0.9f); // 0.80m wysokosci
         MeshRenderer colMr = pedColumn.GetComponent<MeshRenderer>();
-        if (colMr != null) colMr.material.color = new Color(0.25f, 0.25f, 0.28f);
+        if (colMr != null) colMr.sharedMaterial = CreateUrpCompatibleMaterial(new Color(0.25f, 0.25f, 0.28f));
 
         GameObject pedTop = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         pedTop.name = "TopRim";
@@ -978,7 +1084,7 @@ public class MazeGenerator : MonoBehaviour
         pedTop.transform.localPosition = new Vector3(0f, 0.825f, 0f);
         pedTop.transform.localScale = new Vector3(1.15f, 0.05f, 1.15f); // 0.10m plyta na gorze -> lacznie ~0.88m
         MeshRenderer topMr = pedTop.GetComponent<MeshRenderer>();
-        if (topMr != null) topMr.material.color = new Color(0.45f, 0.45f, 0.50f);
+        if (topMr != null) topMr.sharedMaterial = CreateUrpCompatibleMaterial(new Color(0.45f, 0.45f, 0.50f));
 
         // 2. Serek lewitujacy nad piedestalem
         Vector3 cheeseSpawnPos = basePos + Vector3.up * 1.35f;
@@ -998,7 +1104,7 @@ public class MazeGenerator : MonoBehaviour
             MeshRenderer mr = cheeseObj.GetComponent<MeshRenderer>();
             if (mr != null)
             {
-                mr.material.color = new Color(1.0f, 0.85f, 0.15f);
+                mr.sharedMaterial = CreateUrpCompatibleMaterial(new Color(1.0f, 0.85f, 0.15f));
             }
 
             Collider col = cheeseObj.GetComponent<Collider>();
@@ -1273,30 +1379,85 @@ public class MazeGenerator : MonoBehaviour
             fireObj.transform.SetParent(parent, false);
             fireObj.transform.position = pos;
 
-            for (int i = 0; i < 6; i++)
+            // 11 zroznicowanych kamieni w kregu
+            for (int i = 0; i < 11; i++)
             {
-                float angle = i * Mathf.PI * 2f / 6f;
+                float angle = i * Mathf.PI * 2f / 11f + (i % 2 == 0 ? 0.08f : -0.06f);
+                float radius = 0.68f + ((i % 3) - 1) * 0.05f;
                 GameObject stone = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 stone.name = $"Stone_{i}";
                 stone.transform.SetParent(fireObj.transform, false);
-                stone.transform.localPosition = new Vector3(Mathf.Cos(angle) * 0.65f, 0.12f, Mathf.Sin(angle) * 0.65f);
-                stone.transform.localScale = new Vector3(0.35f, 0.22f, 0.35f);
+                stone.transform.localPosition = new Vector3(Mathf.Cos(angle) * radius, 0.11f, Mathf.Sin(angle) * radius);
+                stone.transform.localRotation = Quaternion.Euler((i * 17) % 25, angle * Mathf.Rad2Deg, (i * 13) % 20);
+                float sx = 0.28f + (i % 3) * 0.06f;
+                float sy = 0.18f + (i % 2) * 0.06f;
+                stone.transform.localScale = new Vector3(sx, sy, sx * 0.92f);
                 MeshRenderer sMr = stone.GetComponent<MeshRenderer>();
-                if (sMr != null) sMr.material.color = new Color(0.22f, 0.22f, 0.25f);
+                float shade = 0.19f + (i % 3) * 0.045f;
+                if (sMr != null) sMr.sharedMaterial = CreateUrpCompatibleMaterial(new Color(shade, shade, shade + 0.02f));
                 Collider c = stone.GetComponent<Collider>();
                 if (c != null) DestroyImmediate(c);
             }
 
+            // Popiol pod drewnem
+            GameObject ash = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ash.name = "AshBed";
+            ash.transform.SetParent(fireObj.transform, false);
+            ash.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            ash.transform.localScale = new Vector3(0.92f, 0.03f, 0.92f);
+            MeshRenderer ashMr = ash.GetComponent<MeshRenderer>();
+            if (ashMr != null) ashMr.sharedMaterial = CreateUrpCompatibleMaterial(new Color(0.08f, 0.07f, 0.07f));
+            Collider ashCol = ash.GetComponent<Collider>();
+            if (ashCol != null) DestroyImmediate(ashCol);
+
+            // Zarzace sie wegielki w srodku
+            Material emberMat = CreateUrpCompatibleMaterial(new Color(0.85f, 0.22f, 0.04f));
+            emberMat.EnableKeyword("_EMISSION");
+            if (emberMat.HasProperty("_EmissionColor"))
+                emberMat.SetColor("_EmissionColor", new Color(1.0f, 0.30f, 0.04f) * 1.6f);
+
+            for (int i = 0; i < 6; i++)
+            {
+                float ea = i * Mathf.PI * 2f / 6f + 0.3f;
+                float er = 0.12f + (i % 2) * 0.12f;
+                GameObject ember = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ember.name = $"Ember_{i}";
+                ember.transform.SetParent(fireObj.transform, false);
+                ember.transform.localPosition = new Vector3(Mathf.Cos(ea) * er, 0.07f, Mathf.Sin(ea) * er);
+                ember.transform.localScale = new Vector3(0.14f, 0.08f, 0.12f);
+                MeshRenderer eMr = ember.GetComponent<MeshRenderer>();
+                if (eMr != null) eMr.sharedMaterial = emberMat;
+                Collider eCol = ember.GetComponent<Collider>();
+                if (eCol != null) DestroyImmediate(eCol);
+            }
+
+            // 5 polan ulozonych w stos ogniska (2 dolne + 3 oparte w stozek)
+            Material woodMat = CreateUrpCompatibleMaterial(new Color(0.28f, 0.17f, 0.09f));
             for (int i = 0; i < 2; i++)
             {
                 GameObject log = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                log.name = $"Log_{i}";
+                log.name = $"BaseLog_{i}";
                 log.transform.SetParent(fireObj.transform, false);
-                log.transform.localPosition = new Vector3(0f, 0.14f, 0f);
-                log.transform.localRotation = Quaternion.Euler(90f, 45f + i * 90f, 0f);
-                log.transform.localScale = new Vector3(0.18f, 0.55f, 0.18f);
+                log.transform.localPosition = new Vector3(0f, 0.12f + i * 0.04f, 0f);
+                log.transform.localRotation = Quaternion.Euler(88f, 35f + i * 90f, 0f);
+                log.transform.localScale = new Vector3(0.16f, 0.56f, 0.16f);
                 MeshRenderer lMr = log.GetComponent<MeshRenderer>();
-                if (lMr != null) lMr.material.color = new Color(0.28f, 0.18f, 0.10f);
+                if (lMr != null) lMr.sharedMaterial = woodMat;
+                Collider c = log.GetComponent<Collider>();
+                if (c != null) DestroyImmediate(c);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                float la = i * Mathf.PI * 2f / 3f + 0.4f;
+                GameObject log = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                log.name = $"TeepeeLog_{i}";
+                log.transform.SetParent(fireObj.transform, false);
+                log.transform.localPosition = new Vector3(Mathf.Cos(la) * 0.18f, 0.25f, Mathf.Sin(la) * 0.18f);
+                log.transform.localRotation = Quaternion.Euler(62f, la * Mathf.Rad2Deg + 90f, 0f);
+                log.transform.localScale = new Vector3(0.14f, 0.52f, 0.14f);
+                MeshRenderer lMr = log.GetComponent<MeshRenderer>();
+                if (lMr != null) lMr.sharedMaterial = woodMat;
                 Collider c = log.GetComponent<Collider>();
                 if (c != null) DestroyImmediate(c);
             }
@@ -1394,6 +1555,108 @@ public class MazeGenerator : MonoBehaviour
         }
 
         torchObj.name = objName;
+    }
+
+    private void InstantiateFloorPresets()
+    {
+        if (config == null || uniqueRooms == null || uniqueRooms.Count == 0) return;
+
+        List<GameObject> presets = config.GetAllFloorPresets();
+        if (presets == null || presets.Count == 0) return;
+
+        float gridStep = config.GetGridStep();
+
+        for (int i = 0; i < uniqueRooms.Count; i++)
+        {
+            PlacedRoom room = uniqueRooms[i];
+            if (room.instance == null || room.template == null) continue;
+
+            // Tylko zwykle pokoje (Normal) oraz slepe zaulki (DeadEnd)
+            if (room.template.tag != RoomTag.Normal && room.template.tag != RoomTag.DeadEnd)
+                continue;
+
+            if (room.occupiedCells == null || room.occupiedCells.Count == 0)
+                continue;
+
+            for (int c = 0; c < room.occupiedCells.Count; c++)
+            {
+                if (rng.NextDouble() > config.floorPresetSpawnChance) continue;
+
+                GameObject presetPrefab = presets[rng.Next(presets.Count)];
+                if (presetPrefab == null) continue;
+
+                Vector2Int cell = room.occupiedCells[c];
+                Vector3 cellCenter = new Vector3(cell.x * gridStep, 0f, cell.y * gridStep);
+                Quaternion rot = Quaternion.Euler(0f, rng.Next(4) * 90f, 0f);
+
+                GameObject presetObj = Instantiate(presetPrefab, cellCenter, rot, room.instance.transform);
+                presetObj.name = $"FloorPreset_{cell.x}_{cell.y}_{presetPrefab.name}";
+            }
+        }
+    }
+
+    private void InstantiatePebbles()
+    {
+        if (!GameSettings.ExperimentalPebblesEnabled) return;
+        if (uniqueRooms == null || uniqueRooms.Count == 0 || config == null) return;
+
+        List<PlacedRoom> candidates = new List<PlacedRoom>();
+        for (int i = 0; i < uniqueRooms.Count; i++)
+        {
+            PlacedRoom room = uniqueRooms[i];
+            if (room.instance == null || room.template == null) continue;
+            if (room.template.tag == RoomTag.Normal)
+            {
+                candidates.Add(room);
+            }
+        }
+
+        if (candidates.Count < 3)
+        {
+            for (int i = 0; i < uniqueRooms.Count; i++)
+            {
+                PlacedRoom room = uniqueRooms[i];
+                if (room.instance == null || room.template == null) continue;
+                if (room.template.tag != RoomTag.SafeRoom &&
+                    room.template.tag != RoomTag.MazeEndRoom &&
+                    !candidates.Contains(room))
+                {
+                    candidates.Add(room);
+                }
+            }
+        }
+
+        if (candidates.Count == 0) return;
+
+        ShuffleList(candidates);
+        float gridStep = config.GetGridStep();
+        float maxOffset = config.cellSize * 0.25f;
+        int count = Mathf.Min(3, candidates.Count);
+
+        for (int i = 0; i < count; i++)
+        {
+            PlacedRoom room = candidates[i];
+            Vector3 cellCenter = room.occupiedCells != null && room.occupiedCells.Count > 0
+                ? new Vector3(
+                    room.occupiedCells[rng.Next(room.occupiedCells.Count)].x * gridStep,
+                    0f,
+                    room.occupiedCells[rng.Next(room.occupiedCells.Count)].y * gridStep)
+                : room.GetWorldPosition(gridStep);
+            if (room.occupiedCells != null && room.occupiedCells.Count > 0)
+            {
+                Vector2Int chosenCell = room.occupiedCells[rng.Next(room.occupiedCells.Count)];
+                cellCenter = new Vector3(chosenCell.x * gridStep, 0f, chosenCell.y * gridStep);
+            }
+            float offsetX = ((float)rng.NextDouble() * 2f - 1f) * maxOffset;
+            float offsetZ = ((float)rng.NextDouble() * 2f - 1f) * maxOffset;
+
+            GameObject pebbleObj = new GameObject($"PebblePickup_{i + 1}");
+            pebbleObj.transform.SetParent(room.instance.transform, false);
+            pebbleObj.transform.position = cellCenter + new Vector3(offsetX, 0.10f, offsetZ);
+
+            PebblePickup pickup = pebbleObj.AddComponent<PebblePickup>();
+            pickup.EnsureVisualAndCollider();
+        }
     }
 
     private void ShuffleList<T>(IList<T> list)

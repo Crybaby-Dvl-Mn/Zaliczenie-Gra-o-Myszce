@@ -23,17 +23,26 @@ public class MinecraftInventoryUI : MonoBehaviour
     public Color keyRoom1SlotColor = new Color(0.22f, 0.52f, 0.24f, 1f);
     public Color keyRoom2SlotColor = new Color(0.70f, 0.56f, 0.16f, 1f);
 
+    private enum SlotItemKind
+    {
+        Cheese,
+        Pebble
+    }
+
     private class SlotItemData
     {
+        public SlotItemKind kind = SlotItemKind.Cheese;
         public RoomTag sourceRoomTag;
         public string title;
         public string description;
+        public int count = 1;
     }
 
     private class InventorySlot
     {
         public Image bgImage;
         public Image iconImage;
+        public TextMeshProUGUI countText;
         public SlotItemData item;
         public bool IsOccupied => item != null;
     }
@@ -62,6 +71,7 @@ public class MinecraftInventoryUI : MonoBehaviour
 
     private List<InventorySlot> slots = new List<InventorySlot>();
     private Sprite cheeseIconSprite;
+    private Sprite pebbleIconSprite;
     private bool isOpen = false;
     private int hoveredSlotIndex = -1;
 
@@ -98,6 +108,7 @@ public class MinecraftInventoryUI : MonoBehaviour
     {
         cameraRig = FindFirstObjectByType<CameraRig>();
         cheeseIconSprite = CreateCheeseWedgeSprite();
+        pebbleIconSprite = CreatePebbleSprite();
         EnsureNotebookManager();
         BuildInventoryUI();
         SwitchTab(false);
@@ -248,8 +259,17 @@ public class MinecraftInventoryUI : MonoBehaviour
 
     public void SetInventoryOpen(bool open)
     {
+        bool stateChanged = isOpen != open;
         isOpen = open;
         iconBounceTimer = 0.18f;
+
+        if (stateChanged)
+        {
+            if (isOpen)
+                UIButtonAudio.Instance.PlayBeltOpen();
+            else
+                UIButtonAudio.Instance.PlayBeltClose();
+        }
 
         if (!isOpen && heldItem != null)
         {
@@ -299,6 +319,68 @@ public class MinecraftInventoryUI : MonoBehaviour
         }
     }
 
+    public void AddPebble()
+    {
+        // Jesli gracz ma juz kamyczki, stackujemy je w tym samym slocie
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].IsOccupied && slots[i].item.kind == SlotItemKind.Pebble)
+            {
+                slots[i].item.count++;
+                SetSlotItem(i, slots[i].item);
+                return;
+            }
+        }
+
+        SlotItemData data = new SlotItemData
+        {
+            kind = SlotItemKind.Pebble,
+            sourceRoomTag = RoomTag.Normal,
+            title = "Pebble",
+            description = "Throwing decoy pebble\nPress Q to aim, hold LMB to throw",
+            count = 1
+        };
+
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (!slots[i].IsOccupied)
+            {
+                SetSlotItem(i, data);
+                return;
+            }
+        }
+    }
+
+    public int GetPebbleCount()
+    {
+        int total = 0;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].IsOccupied && slots[i].item.kind == SlotItemKind.Pebble)
+                total += slots[i].item.count;
+        }
+        if (heldItem != null && heldItem.kind == SlotItemKind.Pebble)
+            total += heldItem.count;
+        return total;
+    }
+
+    public bool ConsumeOnePebble()
+    {
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].IsOccupied && slots[i].item.kind == SlotItemKind.Pebble)
+            {
+                slots[i].item.count--;
+                if (slots[i].item.count <= 0)
+                    SetSlotItem(i, null);
+                else
+                    SetSlotItem(i, slots[i].item);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private SlotItemData CreateItemDataForCheese(CheeseKey cheese)
     {
         string desc;
@@ -330,15 +412,31 @@ public class MinecraftInventoryUI : MonoBehaviour
         slots[index].item = data;
         if (data != null)
         {
-            slots[index].bgImage.color = GetSlotColorForTag(data.sourceRoomTag);
-            slots[index].iconImage.sprite = cheeseIconSprite;
+            if (data.kind == SlotItemKind.Pebble)
+            {
+                slots[index].bgImage.color = new Color(0.28f, 0.27f, 0.26f, 1f);
+                slots[index].iconImage.sprite = pebbleIconSprite;
+            }
+            else
+            {
+                slots[index].bgImage.color = GetSlotColorForTag(data.sourceRoomTag);
+                slots[index].iconImage.sprite = cheeseIconSprite;
+            }
             slots[index].iconImage.color = Color.white;
             slots[index].iconImage.enabled = true;
+
+            if (slots[index].countText != null)
+            {
+                bool showCount = data.count > 1;
+                slots[index].countText.gameObject.SetActive(showCount);
+                if (showCount) slots[index].countText.text = $"x{data.count}";
+            }
         }
         else
         {
             slots[index].bgImage.color = emptySlotColor;
             slots[index].iconImage.enabled = false;
+            if (slots[index].countText != null) slots[index].countText.gameObject.SetActive(false);
         }
     }
 
@@ -415,7 +513,7 @@ public class MinecraftInventoryUI : MonoBehaviour
 
         if (heldIconRect != null && heldIconImg != null)
         {
-            heldIconImg.sprite = cheeseIconSprite;
+            heldIconImg.sprite = (heldItem != null && heldItem.kind == SlotItemKind.Pebble) ? pebbleIconSprite : cheeseIconSprite;
             heldIconRect.gameObject.SetActive(true);
             heldIconRect.SetAsLastSibling();
             heldIconRect.position = Input.mousePosition;
@@ -595,6 +693,21 @@ public class MinecraftInventoryUI : MonoBehaviour
             iconImg.enabled = false;
             iconImg.raycastTarget = false;
 
+            GameObject countObj = new GameObject("Count", typeof(RectTransform));
+            countObj.transform.SetParent(slotObj.transform, false);
+            RectTransform cRt = countObj.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0.4f, 0f);
+            cRt.anchorMax = new Vector2(0.95f, 0.35f);
+            cRt.offsetMin = Vector2.zero;
+            cRt.offsetMax = Vector2.zero;
+            TextMeshProUGUI countTmp = countObj.AddComponent<TextMeshProUGUI>();
+            countTmp.fontSize = 16f;
+            countTmp.fontStyle = FontStyles.Bold;
+            countTmp.color = Color.white;
+            countTmp.alignment = TextAlignmentOptions.BottomRight;
+            countTmp.raycastTarget = false;
+            countObj.SetActive(false);
+
             // Zdarzenia myszy: najechanie, klikniecie, przeciagniecie i upuszczenie
             EventTrigger et = slotObj.AddComponent<EventTrigger>();
 
@@ -608,6 +721,7 @@ public class MinecraftInventoryUI : MonoBehaviour
             {
                 bgImage = bg,
                 iconImage = iconImg,
+                countText = countTmp,
                 item = null
             });
         }
@@ -655,6 +769,20 @@ public class MinecraftInventoryUI : MonoBehaviour
         tooltipLabel.raycastTarget = false;
 
         ttObj.SetActive(false);
+
+        UIButtonAudio.AttachAllIn(canvas.transform);
+        DisableDefaultClickAudio(iconButtonRect);
+        DisableDefaultClickAudio(inventoryTabBg != null ? inventoryTabBg.transform : null);
+        DisableDefaultClickAudio(notebookTabBg != null ? notebookTabBg.transform : null);
+        DisableDefaultClickAudio(prevNoteButton != null ? prevNoteButton.transform : null);
+        DisableDefaultClickAudio(nextNoteButton != null ? nextNoteButton.transform : null);
+    }
+
+    private void DisableDefaultClickAudio(Transform btnTransform)
+    {
+        if (btnTransform == null) return;
+        UIButtonSoundHook hook = btnTransform.GetComponent<UIButtonSoundHook>();
+        if (hook != null) hook.playClickSound = false;
     }
 
     private void BuildTabBar(Transform parent, float panelW)
@@ -663,10 +791,10 @@ public class MinecraftInventoryUI : MonoBehaviour
         float tabH = 38f;
 
         CreateTabButton(parent, "Tab_Inventory", "INVENTORY [I]", new Vector2(-tabW * 0.5f - 5f, -10f), tabW, tabH,
-            out inventoryTabBg, out inventoryTabLabel, () => SwitchTab(false));
+            out inventoryTabBg, out inventoryTabLabel, () => SwitchTab(false, playAudio: true));
 
         CreateTabButton(parent, "Tab_Notebook", "NOTEBOOK (0)", new Vector2(tabW * 0.5f + 5f, -10f), tabW, tabH,
-            out notebookTabBg, out notebookTabLabel, () => SwitchTab(true));
+            out notebookTabBg, out notebookTabLabel, () => SwitchTab(true, playAudio: true));
     }
 
     private void CreateTabButton(
@@ -961,9 +1089,17 @@ public class MinecraftInventoryUI : MonoBehaviour
         tmp.raycastTarget = false;
     }
 
-    public void SwitchTab(bool showNotebook)
+    public void SwitchTab(bool showNotebook, bool playAudio = false)
     {
+        bool tabChanged = isNotebookTab != showNotebook;
         isNotebookTab = showNotebook;
+        if (playAudio && tabChanged)
+        {
+            if (showNotebook)
+                UIButtonAudio.Instance.PlayBookOpen();
+            else
+                UIButtonAudio.Instance.PlayBookClose();
+        }
         if (showNotebook)
         {
             ReturnHeldItemToOrigin();
@@ -1128,7 +1264,7 @@ public class MinecraftInventoryUI : MonoBehaviour
     private void OnEndDoorSocketInteract(RoomTag expectedTag)
     {
         if (activeEndDoor == null || heldItem == null) return;
-        if (heldItem.sourceRoomTag != expectedTag) return;
+        if (heldItem.kind != SlotItemKind.Cheese || heldItem.sourceRoomTag != expectedTag) return;
 
         if (activeEndDoor.TryInsertCheese(expectedTag))
         {
@@ -1149,6 +1285,7 @@ public class MinecraftInventoryUI : MonoBehaviour
         EnsureNotebookManager();
         if (notebookManager == null || notebookManager.CollectedCount <= 1) return;
         currentNoteIndex = (currentNoteIndex - 1 + notebookManager.CollectedCount) % notebookManager.CollectedCount;
+        UIButtonAudio.Instance.PlayBookFlip();
         RefreshNotebookUI();
     }
 
@@ -1157,6 +1294,7 @@ public class MinecraftInventoryUI : MonoBehaviour
         EnsureNotebookManager();
         if (notebookManager == null || notebookManager.CollectedCount <= 1) return;
         currentNoteIndex = (currentNoteIndex + 1) % notebookManager.CollectedCount;
+        UIButtonAudio.Instance.PlayBookFlip();
         RefreshNotebookUI();
     }
 
@@ -1340,6 +1478,44 @@ public class MinecraftInventoryUI : MonoBehaviour
                 bool hole3 = Vector2.Distance(new Vector2(nx, ny), new Vector2(0.68f, 0.28f)) < 0.045f;
 
                 pixels[y * size + x] = (hole1 || hole2 || hole3) ? cheeseDark : cheeseYellow;
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    private Sprite CreatePebbleSprite()
+    {
+        const int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        Color[] pixels = new Color[size * size];
+
+        Color stoneLight = new Color(0.68f, 0.67f, 0.64f, 1f);
+        Color stoneDark = new Color(0.42f, 0.41f, 0.39f, 1f);
+        Color outline = new Color(0.14f, 0.13f, 0.12f, 1f);
+
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y / (float)(size - 1)) * 2f - 1f;
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x / (float)(size - 1)) * 2f - 1f;
+                float dist = Mathf.Sqrt((nx / 0.72f) * (nx / 0.72f) + (ny / 0.55f) * (ny / 0.55f));
+                if (dist > 1.0f)
+                {
+                    pixels[y * size + x] = Color.clear;
+                }
+                else if (dist > 0.86f)
+                {
+                    pixels[y * size + x] = outline;
+                }
+                else
+                {
+                    pixels[y * size + x] = (ny > -0.1f && nx < 0.2f) ? stoneLight : stoneDark;
+                }
             }
         }
 

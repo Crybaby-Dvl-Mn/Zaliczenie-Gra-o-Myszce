@@ -166,30 +166,69 @@ public class MazeMinimap : MonoBehaviour
             discoveredCells.Add(room.occupiedCells[i]);
         }
 
-        // Tworzenie kafelka pokoju na minimapie (1x1 lub jeden duzy kafelek 2x2)
+        // Tworzenie kafelka pokoju na minimapie (1x1, 2x2 lub nieregularny ksztalt L)
         if (!roomTiles.ContainsKey(room))
         {
-            GameObject tileObj = new GameObject($"Tile_{room.gridPosition.x}_{room.gridPosition.y}", typeof(RectTransform), typeof(Image));
-            tileObj.transform.SetParent(mapContentRect, false);
-
-            RectTransform rt = tileObj.GetComponent<RectTransform>();
             float stepUI = tileSize + tileSpacing;
-            float centerX = (room.gridPosition.x + (room.gridSize.x - 1) * 0.5f) * stepUI;
-            float centerY = (room.gridPosition.y + (room.gridSize.y - 1) * 0.5f) * stepUI;
-            rt.anchoredPosition = new Vector2(centerX, centerY);
+            Color roomCol = GetColorForRoom(room);
+            bool hasCustomShape = room.template != null &&
+                                  room.template.customOccupiedCells != null &&
+                                  room.template.customOccupiedCells.Count > 0 &&
+                                  room.occupiedCells != null &&
+                                  room.occupiedCells.Count > 0;
 
-            float widthUI = tileSize * room.gridSize.x + tileSpacing * (room.gridSize.x - 1);
-            float heightUI = tileSize * room.gridSize.y + tileSpacing * (room.gridSize.y - 1);
-            rt.sizeDelta = new Vector2(widthUI, heightUI);
+            if (hasCustomShape)
+            {
+                Image firstImg = null;
+                for (int c = 0; c < room.occupiedCells.Count; c++)
+                {
+                    Vector2Int cell = room.occupiedCells[c];
+                    GameObject tileObj = new GameObject($"Tile_{cell.x}_{cell.y}", typeof(RectTransform), typeof(Image));
+                    tileObj.transform.SetParent(mapContentRect, false);
 
-            Image img = tileObj.GetComponent<Image>();
-            img.color = GetColorForRoom(room);
+                    RectTransform rt = tileObj.GetComponent<RectTransform>();
+                    rt.anchoredPosition = new Vector2(cell.x * stepUI, cell.y * stepUI);
+                    rt.sizeDelta = new Vector2(tileSize, tileSize);
 
-            Outline outline = tileObj.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+                    Image img = tileObj.GetComponent<Image>();
+                    img.color = roomCol;
+                    if (firstImg == null) firstImg = img;
 
-            roomTiles[room] = img;
+                    Outline outline = tileObj.AddComponent<Outline>();
+                    outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                    outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                    // Lacznik miedzy sasiednimi komorkami tego samego pokoju L
+                    if (room.occupiedCells.Contains(cell + Vector2Int.right))
+                        CreateHalfCorridorStub(cell, PortDirection.East);
+                    if (room.occupiedCells.Contains(cell + Vector2Int.up))
+                        CreateHalfCorridorStub(cell, PortDirection.North);
+                }
+                if (firstImg != null) roomTiles[room] = firstImg;
+            }
+            else
+            {
+                GameObject tileObj = new GameObject($"Tile_{room.gridPosition.x}_{room.gridPosition.y}", typeof(RectTransform), typeof(Image));
+                tileObj.transform.SetParent(mapContentRect, false);
+
+                RectTransform rt = tileObj.GetComponent<RectTransform>();
+                float centerX = (room.gridPosition.x + (room.gridSize.x - 1) * 0.5f) * stepUI;
+                float centerY = (room.gridPosition.y + (room.gridSize.y - 1) * 0.5f) * stepUI;
+                rt.anchoredPosition = new Vector2(centerX, centerY);
+
+                float widthUI = tileSize * room.gridSize.x + tileSpacing * (room.gridSize.x - 1);
+                float heightUI = tileSize * room.gridSize.y + tileSpacing * (room.gridSize.y - 1);
+                rt.sizeDelta = new Vector2(widthUI, heightUI);
+
+                Image img = tileObj.GetComponent<Image>();
+                img.color = roomCol;
+
+                Outline outline = tileObj.AddComponent<Outline>();
+                outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                roomTiles[room] = img;
+            }
 
             if (playerMarkerRect != null)
                 playerMarkerRect.SetAsLastSibling();

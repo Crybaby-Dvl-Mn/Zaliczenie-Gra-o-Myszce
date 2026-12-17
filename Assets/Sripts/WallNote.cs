@@ -259,6 +259,7 @@ public class WallNote : MonoBehaviour
         }
 
         manager.CollectNote(this);
+        UIButtonAudio.Instance.PlayDrawKnife();
         PlayerMonologueUI.Show("I've collected a note...  [I]", 3.0f);
         gameObject.SetActive(false);
     }

@@ -39,6 +39,7 @@ public class EnemyTeleporter : MonoBehaviour
     private List<ForbiddenZone> forbiddenZones = new List<ForbiddenZone>();
     private List<MazeExclusionZone> exclusionZones = new List<MazeExclusionZone>();
     private float nextAttemptTime = 0f;
+    private float nextZoneRefreshTime = 0f;
 
     void Start()
     {
@@ -71,6 +72,19 @@ public class EnemyTeleporter : MonoBehaviour
 
     void Update()
     {
+        if (Time.time >= nextZoneRefreshTime)
+        {
+            RefreshZones();
+            nextZoneRefreshTime = Time.time + 1.5f;
+        }
+
+        // Jesli kot znalazl sie wewnatrz SafeRoomu lub MazeEndRoomu -> natychmiast wyrzuc go na zewnatrz
+        if (IsCandidateInForbiddenZone(transform.position, 0.1f))
+        {
+            ForceEjectFromForbiddenZone();
+            return;
+        }
+
         if (player == null) return;
         if (Time.time < nextAttemptTime) return;
 
@@ -99,8 +113,7 @@ public class EnemyTeleporter : MonoBehaviour
 
     void TryTeleport()
     {
-        if (forbiddenZones.Count == 0 && exclusionZones.Count == 0)
-            RefreshZones();
+        RefreshZones();
 
         for (int i = 0; i < maxAttempts; i++)
         {
@@ -117,8 +130,8 @@ public class EnemyTeleporter : MonoBehaviour
             if (Vector3.Distance(finalPos, player.position) < teleportSafetyDistance)
                 continue;
 
-            // 3. Strefy zakazane (SafeRoom) i strefa tutoriala
-            if (IsCandidateInForbiddenZone(finalPos) || IsCandidateInExclusionZone(finalPos))
+            // 3. Strefy zakazane (SafeRoom, MazeEndRoom) z marginesem 1.8m i strefa tutoriala
+            if (IsCandidateInForbiddenZone(finalPos, 1.8f) || IsCandidateInExclusionZone(finalPos))
                 continue;
 
             // 4. Pelny test widocznosci (Frustum + 3 wysokosci kota)
@@ -137,6 +150,54 @@ public class EnemyTeleporter : MonoBehaviour
             Debug.Log("[Teleporter] Nie udalo sie znalezc bezpiecznego, niewidocznego miejsca - zostaje na miejscu.");
     }
 
+    void ForceEjectFromForbiddenZone()
+    {
+        RefreshZones();
+
+        // Proba 1: Bezpieczny, niewidoczny punkt z dala od gracza
+        if (player != null)
+        {
+            for (int i = 0; i < maxAttempts * 2; i++)
+            {
+                Vector3 candidate = PickCandidate();
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+                    continue;
+
+                Vector3 finalPos = hit.position;
+                if (IsCandidateInForbiddenZone(finalPos, 1.8f) || IsCandidateInExclusionZone(finalPos))
+                    continue;
+                if (Vector3.Distance(finalPos, player.position) < teleportSafetyDistance)
+                    continue;
+                if (IsPositionVisibleToPlayer(finalPos))
+                    continue;
+
+                Teleport(finalPos);
+                if (debugLogs) Debug.Log("[Teleporter] Wyrzucono kota ze strefy zakazanej (SafeRoom/MazeEndRoom).");
+                return;
+            }
+        }
+
+        // Proba 2 (awaryjna): Dowolny punkt NavMesh poza strefami zakazanymi (ignoruje widocznosc)
+        Vector3 anchor = player != null ? player.position : transform.position;
+        for (int i = 0; i < 40; i++)
+        {
+            float angle = Random.value * Mathf.PI * 2f;
+            float dist = Random.Range(14f, 45f);
+            Vector3 candidate = anchor + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 8f, NavMesh.AllAreas))
+                continue;
+
+            Vector3 finalPos = hit.position;
+            if (IsCandidateInForbiddenZone(finalPos, 1.8f) || IsCandidateInExclusionZone(finalPos))
+                continue;
+
+            Teleport(finalPos);
+            if (debugLogs) Debug.Log("[Teleporter] Awaryjnie wyrzucono kota ze strefy zakazanej.");
+            return;
+        }
+    }
+
     Vector3 PickCandidate()
     {
         float angle = Random.value * Mathf.PI * 2f;
@@ -146,11 +207,11 @@ public class EnemyTeleporter : MonoBehaviour
         return player.position + dir * dist;
     }
 
-    bool IsCandidateInForbiddenZone(Vector3 pos)
+    bool IsCandidateInForbiddenZone(Vector3 pos, float margin = 0f)
     {
         for (int i = 0; i < forbiddenZones.Count; i++)
         {
-            if (forbiddenZones[i] != null && forbiddenZones[i].ContainsPoint(pos))
+            if (forbiddenZones[i] != null && forbiddenZones[i].ContainsPoint(pos, margin))
                 return true;
         }
         return false;

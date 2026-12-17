@@ -156,6 +156,8 @@ public class CheeseKey : MonoBehaviour
             manager.CollectCheese(this);
         }
 
+        UIButtonAudio.Instance.PlayCheesePickup();
+
         string cheeseLine;
         switch (sourceRoomTag)
         {

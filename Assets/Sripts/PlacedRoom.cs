@@ -47,11 +47,22 @@ public class PlacedRoom
         }
 
         occupiedCells.Clear();
-        for (int x = 0; x < gridSize.x; x++)
+        if (tmpl != null)
         {
-            for (int y = 0; y < gridSize.y; y++)
+            List<Vector2Int> localCells = tmpl.GetOccupiedCellsForRotation(this.rotationAngle);
+            for (int i = 0; i < localCells.Count; i++)
             {
-                occupiedCells.Add(new Vector2Int(gridPosition.x + x, gridPosition.y + y));
+                occupiedCells.Add(gridPosition + localCells[i]);
+            }
+        }
+        else
+        {
+            for (int x = 0; x < gridSize.x; x++)
+            {
+                for (int y = 0; y < gridSize.y; y++)
+                {
+                    occupiedCells.Add(new Vector2Int(gridPosition.x + x, gridPosition.y + y));
+                }
             }
         }
     }

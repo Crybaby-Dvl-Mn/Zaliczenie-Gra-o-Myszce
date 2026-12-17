@@ -31,6 +31,15 @@ public class PlayerController : MonoBehaviour
     [Header("Start sprintu")]
     public float sprintSpinUpTime = 0.5f;
 
+    [Header("Stamina (Eksperymentalna)")]
+    public float maxStamina = 100f;
+    public float staminaDrainRate = 28.5f;
+    public float staminaRegenRate = 22.5f;
+    public float staminaRegenDelay = 1.0f;
+    public float slideStaminaCost = 20f;
+    [Range(0f, 1f)]
+    public float exhaustionRecoveryThreshold = 0.25f;
+
     [Header("Wślizg (Sprint -> Kucanie)")]
     [Tooltip("Czas trwania wślizgu i wytracania pędu (s)")]
     public float slideDuration = 0.75f;
@@ -77,10 +86,42 @@ public class PlayerController : MonoBehaviour
     private float slideCooldownTimer;
     private Vector3 slideDirection;
 
+    // Odrzut i szok po ataku kota
+    private Vector3 knockbackVelocity;
+    private float shockTimer;
+    private float shockDurationTotal = 1.3f;
+    private float shockMinSpeedMultiplier = 0.48f;
+
+    private float currentStamina = 100f;
+    private float staminaRegenTimer = 0f;
+    private bool isExhausted = false;
+
     public bool IsSprintActive => isSprinting;
     public bool IsCrouching => isCrouching; // TYLKO isCrouching, bez forcedCrouch
     public bool IsSniffing => isSniffing;
     public bool IsSliding => isSliding;
+    public float CurrentStamina => currentStamina;
+    public float MaxStamina => maxStamina;
+    public float StaminaNormalized => maxStamina > 0f ? Mathf.Clamp01(currentStamina / maxStamina) : 1f;
+    public bool IsExhausted => isExhausted;
+
+    public void ApplyHitImpact(Vector3 attackerPos, float horizSpeed = 7.5f, float upSpeed = 3.2f, float shockDuration = 1.3f)
+    {
+        Vector3 away = transform.position - attackerPos;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.001f)
+            away = -transform.forward;
+        away.Normalize();
+
+        knockbackVelocity = away * horizSpeed;
+        currentVelocity.y = Mathf.Max(currentVelocity.y, upSpeed);
+        shockDurationTotal = Mathf.Max(0.1f, shockDuration);
+        shockTimer = shockDurationTotal;
+
+        isSprinting = false;
+        isSliding = false;
+        slideTimer = 0f;
+    }
 
     public void SetSniffing(bool sniffing)
     {
@@ -108,6 +149,12 @@ public class PlayerController : MonoBehaviour
 
         standHeight = controller.height;
         standCenter = controller.center;
+        currentStamina = maxStamina;
+
+        if (GetComponent<StaminaBarUI>() == null && FindFirstObjectByType<StaminaBarUI>() == null)
+        {
+            gameObject.AddComponent<StaminaBarUI>();
+        }
     }
 
     void Update()
@@ -128,9 +175,16 @@ public class PlayerController : MonoBehaviour
 
         if (slideCooldownTimer > 0f)
             slideCooldownTimer -= Time.deltaTime;
+        if (shockTimer > 0f)
+            shockTimer -= Time.deltaTime;
+        if (knockbackVelocity.sqrMagnitude > 0.001f)
+            knockbackVelocity = Vector3.Lerp(knockbackVelocity, Vector3.zero, 11f * Time.deltaTime);
+        else
+            knockbackVelocity = Vector3.zero;
 
         HandleMovement();
         HandleSprintState();
+        HandleStamina();
         HandleCrouchState();
         HandleForcedCrouch();
         HandleHeight();
@@ -216,8 +270,12 @@ public class PlayerController : MonoBehaviour
 
         if (!isSliding)
         {
+            float shockMul = shockTimer > 0f
+                ? Mathf.Lerp(shockMinSpeedMultiplier, 1f, 1f - (shockTimer / Mathf.Max(0.1f, shockDurationTotal)))
+                : 1f;
+
             Vector3 targetVel = moveDir.magnitude > 0.01f
-                ? Vector3.ClampMagnitude(moveDir, Mathf.Max(forwardSpeed, strafeSpeed, backwardSpeed))
+                ? Vector3.ClampMagnitude(moveDir, Mathf.Max(forwardSpeed, strafeSpeed, backwardSpeed)) * shockMul
                 : Vector3.zero;
 
             Vector3 horizontalVel = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
@@ -266,10 +324,10 @@ public class PlayerController : MonoBehaviour
 
         if (!controller.isGrounded)
             currentVelocity.y += Physics.gravity.y * Time.deltaTime;
-        else
+        else if (currentVelocity.y < 0f)
             currentVelocity.y = -1f;
 
-        controller.Move(currentVelocity * Time.deltaTime);
+        controller.Move((currentVelocity + knockbackVelocity) * Time.deltaTime);
     }
 
     void HandleSprintState()
@@ -286,6 +344,10 @@ public class PlayerController : MonoBehaviour
                          || Mathf.Abs(Input.GetAxisRaw("Vertical")) > 0.01f;
 
         bool wantSprint = sprintHeld && hasMoveInput;
+        if (GameSettings.ExperimentalStaminaEnabled && (isExhausted || currentStamina <= 0.01f))
+        {
+            wantSprint = false;
+        }
 
         if (wantSprint && !isSprinting)
         {
@@ -300,6 +362,46 @@ public class PlayerController : MonoBehaviour
 
         if (sprintSpinUpTimer > 0f)
             sprintSpinUpTimer -= Time.deltaTime;
+    }
+
+    void HandleStamina()
+    {
+        if (!GameSettings.ExperimentalStaminaEnabled)
+        {
+            currentStamina = maxStamina;
+            staminaRegenTimer = 0f;
+            isExhausted = false;
+            return;
+        }
+
+        if (isSprinting && !isSliding && !isCrouching && !forcedCrouch)
+        {
+            currentStamina = Mathf.Max(0f, currentStamina - staminaDrainRate * Time.deltaTime);
+            staminaRegenTimer = staminaRegenDelay;
+
+            if (currentStamina <= 0.01f)
+            {
+                currentStamina = 0f;
+                isExhausted = true;
+                isSprinting = false;
+                sprintSpinUpTimer = 0f;
+            }
+        }
+        else
+        {
+            if (staminaRegenTimer > 0f)
+            {
+                staminaRegenTimer -= Time.deltaTime;
+            }
+            else if (currentStamina < maxStamina)
+            {
+                currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenRate * Time.deltaTime);
+                if (isExhausted && StaminaNormalized >= exhaustionRecoveryThreshold)
+                {
+                    isExhausted = false;
+                }
+            }
+        }
     }
 
     void HandleCrouchState()
@@ -324,6 +426,17 @@ public class PlayerController : MonoBehaviour
                 slideTimer = slideDuration;
                 slideCooldownTimer = slideCooldown;
                 slideDirection = horizVel.normalized;
+
+                if (GameSettings.ExperimentalStaminaEnabled)
+                {
+                    currentStamina = Mathf.Max(0f, currentStamina - slideStaminaCost);
+                    staminaRegenTimer = staminaRegenDelay;
+                    if (currentStamina <= 0.01f)
+                    {
+                        currentStamina = 0f;
+                        isExhausted = true;
+                    }
+                }
                 float boostSpeed = Mathf.Max(slideInitialSpeed, horizVel.magnitude * 1.15f);
                 currentVelocity.x = slideDirection.x * boostSpeed;
                 currentVelocity.z = slideDirection.z * boostSpeed;

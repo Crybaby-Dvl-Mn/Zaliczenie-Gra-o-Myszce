@@ -57,6 +57,7 @@ public class EnemyStalker : MonoBehaviour
     private float stateTimer;
     private float investigateDuration;
     private Vector3 investigateTarget;
+    private float currentInvestigateSpeed = 2.5f;
 
     private float chaseWindupTimer;
     private float smellTimer;
@@ -75,6 +76,10 @@ public class EnemyStalker : MonoBehaviour
     {
         agent = GetComponent<NavMeshAgent>();
         enemyAttack = GetComponent<EnemyAttack>();
+        if (GetComponent<EnemyCatAudio>() == null)
+        {
+            gameObject.AddComponent<EnemyCatAudio>();
+        }
 
         if (agent != null)
         {
@@ -476,16 +481,35 @@ public class EnemyStalker : MonoBehaviour
                         loud ? investigateRunSpeed : investigateWalkSpeed);
     }
 
+    /// <summary>
+    /// Wabik (np. rzucony kamyczek): kot biegnie w to miejsce z pelna predkoscia poscigu,
+    /// jakby cos gonil, i slucha z wiekszej odleglosci niz zwykly krok.
+    /// </summary>
+    public void HearDecoyNoise(Vector3 noisePos, float maxDistance)
+    {
+        if (CurrentState == State.Chase || CurrentState == State.ChaseWindup || CurrentState == State.BlockedByZone) return;
+        if (enemyAttack != null && enemyAttack.IsStunned) return;
+        if (Vector3.Distance(transform.position, noisePos) > maxDistance) return;
+        if (IsPointInAnyZone(noisePos)) return;
+
+        lastKnownPlayerPos = noisePos;
+        EnterInvestigate(noisePos, investigateTimeLoud, chaseSpeed);
+    }
+
     void EnterInvestigate(Vector3 target, float duration, float speed)
     {
         CurrentState = State.Investigate;
         stateTimer = 0f;
         investigateTarget = target;
         investigateDuration = duration;
+        currentInvestigateSpeed = speed;
 
         Vector3 safeTarget = target;
         if (IsPointInAnyZone(target))
             safeTarget = FindSafePointOutsideZones(target);
+
+        if (NavMesh.SamplePosition(safeTarget, out NavMeshHit navHit, 4f, NavMesh.AllAreas))
+            safeTarget = navHit.position;
 
         agent.SetDestination(safeTarget);
     }
@@ -634,7 +658,7 @@ public class EnemyStalker : MonoBehaviour
         switch (CurrentState)
         {
             case State.Patrol: baseSpeed = patrolSpeed; break;
-            case State.Investigate: baseSpeed = investigateWalkSpeed; break;
+            case State.Investigate: baseSpeed = currentInvestigateSpeed; break;
             case State.Chase: baseSpeed = chaseSpeed; break;
             case State.ChaseWindup: baseSpeed = 0f; break;
             case State.Search: baseSpeed = investigateWalkSpeed; break;

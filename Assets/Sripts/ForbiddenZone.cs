@@ -14,10 +14,14 @@ public class ForbiddenZone : MonoBehaviour
         zoneCollider.isTrigger = true;
     }
 
-    public bool ContainsPoint(Vector3 point)
+    public bool ContainsPoint(Vector3 point, float margin = 0f)
     {
         if (zoneCollider == null) return false;
-        return zoneCollider.bounds.Contains(point);
+        if (margin <= 0.001f) return zoneCollider.bounds.Contains(point);
+
+        Bounds expanded = zoneCollider.bounds;
+        expanded.Expand(margin * 2f);
+        return expanded.Contains(point);
     }
 
     void OnDrawGizmos()

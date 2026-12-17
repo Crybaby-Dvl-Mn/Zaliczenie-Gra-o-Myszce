@@ -176,6 +176,22 @@ public static class MazeSetupHelper
             new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East), (new Vector2Int(0, 0), PortDirection.South), (new Vector2Int(0, 0), PortDirection.West) },
             new List<int> { 0, 90, 180, 270 });
 
+        // Pokoje w ksztalcie litery L (3 komorki)
+        List<Vector2Int> lShapeCells = new List<Vector2Int>
+        {
+            new Vector2Int(0, 0),
+            new Vector2Int(1, 0),
+            new Vector2Int(0, 1)
+        };
+        RoomTemplate tL2 = GetOrCreateBigTemplate("T_LRoom_2Doors", "LRoom_2Doors", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East) },
+            new List<int> { 0, 90, 180, 270 },
+            lShapeCells);
+        RoomTemplate tL3 = GetOrCreateBigTemplate("T_LRoom_3Doors", "LRoom_3Doors", RoomTag.Normal,
+            new List<(Vector2Int, PortDirection)> { (new Vector2Int(0, 1), PortDirection.North), (new Vector2Int(1, 0), PortDirection.East), (new Vector2Int(0, 0), PortDirection.West) },
+            new List<int> { 0, 90, 180, 270 },
+            lShapeCells);
+
         // 4. Konfiguracja glowna MazeGeneratorConfig
         MazeGeneratorConfig config = AssetDatabase.LoadAssetAtPath<MazeGeneratorConfig>(ConfigPath);
         if (config == null)
@@ -221,7 +237,7 @@ public static class MazeSetupHelper
         config.puzzleRoomTemplate = tPuzzle;
         config.deadEndTemplate = tDeadEnd;
         config.bigRoomDeadEndTemplate = tBig1;
-        config.maxBigRooms = 2;
+        config.maxBigRooms = 3;
 
         config.normalRoomTemplates = new List<RoomTemplate>
         {
@@ -233,7 +249,9 @@ public static class MazeSetupHelper
             tBig2Opp,
             tBig2Corner,
             tBig3,
-            tBig4
+            tBig4,
+            tL2,
+            tL3
         };
 
         config.wallClosurePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/WallClosure.prefab");
@@ -290,7 +308,7 @@ public static class MazeSetupHelper
     }
 
     private static RoomTemplate GetOrCreateBigTemplate(string templateName, string prefabName, RoomTag tag,
-        List<(Vector2Int cell, PortDirection dir)> portsSpec, List<int> rotations)
+        List<(Vector2Int cell, PortDirection dir)> portsSpec, List<int> rotations, List<Vector2Int> customCells = null)
     {
         string path = $"{TemplatesFolder}/{templateName}.asset";
         RoomTemplate tmpl = AssetDatabase.LoadAssetAtPath<RoomTemplate>(path);
@@ -303,6 +321,7 @@ public static class MazeSetupHelper
         tmpl.roomName = prefabName;
         tmpl.tag = tag;
         tmpl.gridSize = new Vector2Int(2, 2);
+        tmpl.customOccupiedCells = customCells != null ? new List<Vector2Int>(customCells) : new List<Vector2Int>();
         tmpl.prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/{prefabName}.prefab");
         tmpl.allowedRotations = new List<int>(rotations);
 

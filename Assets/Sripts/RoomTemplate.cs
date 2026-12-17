@@ -16,8 +16,11 @@ public class RoomTemplate : ScriptableObject
     public RoomTag tag = RoomTag.Normal;
 
     [Header("Rozmiar na siatce")]
-    [Tooltip("Ile komorek siatki zajmuje pokoj (1x1 dla zwyklych, 2x2 dla duzej hali 4-w-1)")]
+    [Tooltip("Ile komorek siatki zajmuje pokoj (1x1 dla zwyklych, 2x2 dla duzej hali 4-w-1 lub ksztaltu L)")]
     public Vector2Int gridSize = Vector2Int.one;
+
+    [Tooltip("Opcjonalna lista zajmowanych komorek (np. dla pokoju L: (0,0), (1,0), (0,1)). Pusta = caly prostokat gridSize.")]
+    public List<Vector2Int> customOccupiedCells = new List<Vector2Int>();
 
     [Header("Prefab")]
     [Tooltip("Prefab pokoju, ktory zostanie postawiony na siatce")]
@@ -55,6 +58,34 @@ public class RoomTemplate : ScriptableObject
             }
         }
         return rotated;
+    }
+
+    /// <summary>
+    /// Zwraca liste zajmowanych komorek (lokalnych) po obrocie o zadany kat.
+    /// </summary>
+    public List<Vector2Int> GetOccupiedCellsForRotation(int rotationAngle)
+    {
+        Vector2Int size = (gridSize.x >= 1 && gridSize.y >= 1) ? gridSize : Vector2Int.one;
+        int normalized = ((rotationAngle % 360) + 360) % 360;
+        List<Vector2Int> result = new List<Vector2Int>();
+
+        if (customOccupiedCells != null && customOccupiedCells.Count > 0)
+        {
+            for (int i = 0; i < customOccupiedCells.Count; i++)
+            {
+                result.Add(RoomPort.RotateCellOffset(customOccupiedCells[i], normalized, size));
+            }
+            return result;
+        }
+
+        for (int x = 0; x < size.x; x++)
+        {
+            for (int y = 0; y < size.y; y++)
+            {
+                result.Add(new Vector2Int(x, y));
+            }
+        }
+        return result;
     }
 
     /// <summary>

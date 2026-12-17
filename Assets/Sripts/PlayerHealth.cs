@@ -20,6 +20,7 @@ public class PlayerHealth : MonoBehaviour
     public bool IsDead => currentLives <= 0;
     public event System.Action<int, int> OnLivesChanged;
     public event System.Action OnPlayerDied;
+    public event System.Action<Vector3> OnPlayerHitFrom;
 
     void Start()
     {
@@ -46,12 +47,21 @@ public class PlayerHealth : MonoBehaviour
         LoseLife();
     }
 
+    public void TakeDamage(float amount, Vector3 attackerPosition)
+    {
+        if (IsDead) return;
+        LoseLife();
+        OnPlayerHitFrom?.Invoke(attackerPosition);
+    }
+
     public void LoseLife()
     {
         if (currentLives <= 0) return;
 
         currentLives--;
         if (currentLives < 0) currentLives = 0;
+
+        UIButtonAudio.Instance.PlayPlayerSqueal();
 
         if (debugLogs)
             Debug.Log($"[PlayerHealth] Otrzymano trafienie! Pozostałe życia: {currentLives}/{maxLives}");

@@ -34,6 +34,13 @@ public class CheeseSniffController : MonoBehaviour
     public MazeGenerator mazeGenerator;
     public MazeMinimap minimap;
 
+    [Header("Dzwiek wachania")]
+    public AudioClip sniffClip;
+    [Range(0f, 1f)] public float sniffVolume = 0.65f;
+    public float sniffPitch = 1.30f;
+
+    private AudioSource sniffSource;
+
     // UI Slidera na dole ekranu
     private GameObject sliderRoot;
     private Slider chargeSlider;
@@ -112,6 +119,7 @@ public class CheeseSniffController : MonoBehaviour
                 chargeTimer = 0f;
                 if (playerController != null) playerController.SetSniffing(true);
                 if (cameraRig != null) cameraRig.ForceSniffFPS = true;
+                StartSniffAudio();
             }
 
             if (!hasTriggeredThisHold)
@@ -126,6 +134,7 @@ public class CheeseSniffController : MonoBehaviour
                 if (progress >= 1f)
                 {
                     hasTriggeredThisHold = true;
+                    StopSniffAudio();
                     ActivateScentTrails();
                     if (sliderRoot != null) sliderRoot.SetActive(false);
                 }
@@ -137,6 +146,7 @@ public class CheeseSniffController : MonoBehaviour
             {
                 isCharging = false;
                 chargeTimer = 0f;
+                StopSniffAudio();
                 if (playerController != null) playerController.SetSniffing(false);
                 if (cameraRig != null) cameraRig.ForceSniffFPS = false;
                 if (sliderRoot != null) sliderRoot.SetActive(false);
@@ -614,5 +624,38 @@ public class CheeseSniffController : MonoBehaviour
         tex.SetPixels(pixels);
         tex.Apply();
         return tex;
+    }
+
+    private void StartSniffAudio()
+    {
+        if (sniffClip == null)
+        {
+#if UNITY_EDITOR
+            sniffClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/580218__trashcan_studios__004-dog-sniffing.wav");
+#endif
+            if (sniffClip == null) return;
+        }
+
+        if (sniffSource == null)
+        {
+            sniffSource = gameObject.AddComponent<AudioSource>();
+            sniffSource.playOnAwake = false;
+            sniffSource.loop = true;
+            sniffSource.spatialBlend = 0f;
+        }
+
+        sniffSource.clip = sniffClip;
+        sniffSource.volume = sniffVolume;
+        sniffSource.pitch = sniffPitch;
+        sniffSource.time = 0f;
+        sniffSource.Play();
+    }
+
+    private void StopSniffAudio()
+    {
+        if (sniffSource != null && sniffSource.isPlaying)
+        {
+            sniffSource.Stop();
+        }
     }
 }

@@ -57,6 +57,7 @@ MonoBehaviour:
   flameColor: {r: 1, g: 0.58, b: 0.18, a: 1}
   flickerSpeed: 6.5
   flickerAmount: 0.22
+  enableSmoke: 1
 --- !u!1 &2368471568725659592
 GameObject:
   m_ObjectHideFlags: 0

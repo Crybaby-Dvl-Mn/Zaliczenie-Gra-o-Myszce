@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 1412489605392252638}
   - component: {fileID: 9214731033774601032}
   - component: {fileID: 8242065368240800404}
+  - component: {fileID: 6032453256422118223}
   m_Layer: 0
   m_Name: EnemyCat
   m_TagString: Enemy
@@ -160,6 +161,11 @@ MonoBehaviour:
   attackRange: 2.8
   attackDamage: 25
   attackCooldown: 1.5
+  onlyAttackInChase: 1
+  checkLineOfSight: 1
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
   attackStunDuration: 2.5
   blockAttackDuringPlayerAnim: 1
 --- !u!195 &1412489605392252638
@@ -231,7 +237,48 @@ MonoBehaviour:
   teleportMinDistance: 25
   teleportMaxDistance: 40
   teleportSafetyDistance: 22
-  cameraFovAngle: 70
-  cameraSightRange: 60
+  extraVisibilityMarginAngle: 15
+  enemyHeight: 5.4
+  dontTeleportDuringChase: 1
   maxAttempts: 10
+  attemptCooldown: 1.5
   debugLogs: 1
+--- !u!114 &6032453256422118223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3174713804442689086}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27304440d6c9eb5468e24e22985c661f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyCatAudio
+  mediumStepClips:
+  - {fileID: 8300000, guid: 14d041550dfa95f4b8d2583b6a576ca8, type: 3}
+  - {fileID: 8300000, guid: ebe20a6eaefeb3541bba5fd11bb9a8a1, type: 3}
+  - {fileID: 8300000, guid: 5a30623ab8ade114aa97ec38860166b5, type: 3}
+  - {fileID: 8300000, guid: 37075a86f6bf54b4aa269b8f44a7fc16, type: 3}
+  - {fileID: 8300000, guid: 84afb3ac05ba29a4492f46dc3d72c538, type: 3}
+  heavyStepClips:
+  - {fileID: 8300000, guid: c1c4a148a0c2dd44c81327e658f57be7, type: 3}
+  - {fileID: 8300000, guid: d8e233546132e3441970db0f317fc913, type: 3}
+  - {fileID: 8300000, guid: 688259ea65d05784682fc9364688c387, type: 3}
+  - {fileID: 8300000, guid: dcabe9f0f2fc664419905d980da858cf, type: 3}
+  - {fileID: 8300000, guid: 571f7f310f7d90f43b3b687960400b7a, type: 3}
+  normalStepInterval: 0.5
+  chaseStepInterval: 0.3
+  normalStepVolume: 0.65
+  chaseStepVolume: 0.9
+  tensionClip: {fileID: 8300000, guid: 2dea7537902c822458494827701985b9, type: 3}
+  chaseClip: {fileID: 8300000, guid: bc2b7b8dac606d240b58f3a8010040d6, type: 3}
+  tensionStartDistance: 18
+  tensionMaxVolume: 0.55
+  chaseMaxVolume: 0.65
+  musicFadeSpeed: 1.6
+  heartbeatClip: {fileID: 8300000, guid: 135d45b2aca8acd43b7d00a086db7854, type: 3}
+  heartbeatStartDistance: 20
+  heartbeatMaxVolume: 0.68
+  heartbeatFadeInSpeed: 1.2
+  heartbeatFadeOutSpeed: 0.24

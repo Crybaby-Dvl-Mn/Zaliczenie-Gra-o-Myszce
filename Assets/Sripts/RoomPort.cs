@@ -63,7 +63,7 @@ public class RoomPort
         return new RoomPort(rotatedDir, rotatedOffset, allowMazeConnection, rotatedCell);
     }
 
-    private static Vector2Int RotateCellOffset(Vector2Int cell, int normalizedAngle, Vector2Int size)
+    public static Vector2Int RotateCellOffset(Vector2Int cell, int normalizedAngle, Vector2Int size)
     {
         if (size.x <= 1 && size.y <= 1) return Vector2Int.zero;
 

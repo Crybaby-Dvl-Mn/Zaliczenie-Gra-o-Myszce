@@ -94,6 +94,7 @@ public class MazeEndDoor : MonoBehaviour
         {
             greenFilled = true;
             if (greenCheeseVisual != null) greenCheeseVisual.SetActive(true);
+            UIButtonAudio.Instance.PlayDoorCheeseInsert();
             CheckUnlock();
             return true;
         }
@@ -102,6 +103,7 @@ public class MazeEndDoor : MonoBehaviour
         {
             yellowFilled = true;
             if (yellowCheeseVisual != null) yellowCheeseVisual.SetActive(true);
+            UIButtonAudio.Instance.PlayDoorCheeseInsert();
             CheckUnlock();
             return true;
         }

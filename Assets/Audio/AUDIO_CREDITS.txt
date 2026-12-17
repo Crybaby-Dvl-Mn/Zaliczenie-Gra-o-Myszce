@@ -1,0 +1,90 @@
+======================================================================
+MOUSE RAIDER - AUDIO SOURCES & CREDITS
+======================================================================
+
+1. FREESOUND.ORG (Pliki indywidualne)
+----------------------------------------------------------------------
+- 140702__afleetingspeck__plastic-packaging-of-packaging-paper-squeaking.wav
+  Uzycie w grze: Pisk myszy po otrzymaniu obrazen - pierwsza 1s z fade-outem (PlayerHealth -> UIButtonAudio)
+  Autor: afleetingspeck
+  Link:  https://freesound.org/s/140702/
+
+- 34988__jonezy1476__footstep.aiff
+  Autor: jonezy1476
+  Link:  https://freesound.org/s/34988/
+
+- 418866__name__heartbeat-loop.wav
+  Uzycie w grze: Bicie serca gracza przy bliskosci kota i poscigu (EnemyCatAudio)
+  Autor: name
+  Link:  https://freesound.org/s/418866/
+
+- 421606__jesskawaiixxx__tension-and-chase-disturbed-horror-loop.mp3
+  Uzycie w grze: Podzielone na cat_tension.wav (0-35s) oraz cat_chase.wav (35s+) na emiterze kota (EnemyCatAudio)
+  Autor: jesskawaiixxx
+  Link:  https://freesound.org/s/421606/
+
+- 477358__nuff3__steps-tile_2b.ogg
+  Autor: nuff3
+  Link:  https://freesound.org/s/477358/
+
+- 580218__trashcan_studios__004-dog-sniffing.wav
+  Uzycie w grze: Dzwiek wachania podczas przytrzymania X (CheeseSniffController)
+  Autor: trashcan_studios
+  Link:  https://freesound.org/s/580218/
+
+- 659370__lilmati__retro-footsteps.wav
+  Autor: lilmati
+  Link:  https://freesound.org/s/659370/
+
+- 679007__cagankaya__campfire-24-bit-441-khz.wav
+  Uzycie w grze: Emiter 3D ognia na ogniskach (glosniejszy) i pochodniach (cichszy) w WallTorch
+  Autor: cagankaya
+  Link:  https://freesound.org/s/679007/
+
+- 733439__audiomarauder__binaural-d-1947hz-d0-3894-d1.wav
+  Uzycie w grze: Tlo "19 Hz ghost frequency" (CatacombsAmbience)
+  Autor: audiomarauder
+  Link:  https://freesound.org/s/733439/
+
+- 883872__qvantor__industrial-hall-drone.wav (+ kopia "(1).wav")
+  Uzycie w grze: Glowny podziemny droning w petli (CatacombsAmbience)
+  Autor: qvantor
+  Link:  https://freesound.org/s/883872/
+
+
+2. KENNEY.NL (254 pliki .ogg w folderze Assets/Audio)
+----------------------------------------------------------------------
+Zrodlo: https://kenney.nl/assets (paczki CC0: Impact Sounds, RPG Audio, Sci-Fi Sounds)
+Licencja: CC0 1.0 Universal (Public Domain - brak wymogu przypisania)
+
+Aktywnie uzywane w grze:
+- footstep_concrete_000.ogg .. footstep_concrete_004.ogg -> Kroki myszy na kamieniu (PlayerFootstepAudio)
+- cloth1.ogg .. cloth4.ogg                              -> Szelest podczas wslizgu (PlayerFootstepAudio)
+- impactGlass_light_004.ogg (przyciety do _trimmed.wav) -> Hover przyciskow UI (UIButtonAudio)
+- impactBell_heavy_000.ogg                              -> Klikniecie przyciskow UI (UIButtonAudio)
+- beltHandle1.ogg / beltHandle2.ogg                     -> Otwarcie / zamkniecie ekwipunku (MinecraftInventoryUI)
+- bookOpen.ogg / bookClose.ogg / bookFlip1..3.ogg       -> Notatnik: otwarcie, zamkniecie, przewracanie stron
+- drawKnife1..3.ogg                                     -> Zrywanie notatek ze scian (WallNote)
+- bookPlace1.ogg                                        -> Podnoszenie serka (CheeseKey)
+- impactMetal_000..004.ogg                              -> Wkladanie serka do drzwi koncowych (MazeEndDoor)
+- impactPlate_medium_000..004.ogg                       -> Kroki kota podczas patrolu / szukania (EnemyCatAudio)
+- impactPlate_heavy_000..004.ogg                        -> Kroki kota podczas poscigu Chase (EnemyCatAudio)
+
+Pozostale pliki Kenney w Assets/Audio:
+- beltHandle*, bookPlace2..3, chop, clothBelt*, computerNoise_*, creak*,
+  doorClose_*, doorOpen_*, dropLeather, footstep00..09, footstep_carpet_*,
+  footstep_grass_*, footstep_snow_*, footstep_wood_*, forceField_*,
+  handleCoins*, handleSmallLeather*, impactBell_heavy_001..004,
+  impactGlass_heavy_*, impactGlass_light_000..003, impactGlass_medium_*,
+  impactMetal_heavy_*, impactMetal_light_*, impactMetal_medium_*,
+  impactMining_*, impactPlank_*, impactPlate_light_*, impactPunch_*,
+  impactSoft_*, impactTin_*, impactWood_*, knifeSlice_*, laser*,
+  lowFrequency_explosion_*, metalClick, metalLatch, metalPot*, slime_*,
+  spaceEngine*, thrusterFire_*
+
+
+3. PLIKI WYGENEROWANE / PRZYCIETE W PROJEKCIE
+----------------------------------------------------------------------
+- impactGlass_light_004_trimmed.wav (zrodlo: Kenney impactGlass_light_004.ogg, wycieta cisza na starcie)
+- cat_tension.wav                   (zrodlo: Freesound 421606, fragment 0s - 35s)
+- cat_chase.wav                     (zrodlo: Freesound 421606, fragment od 35s do konca)

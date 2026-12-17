@@ -1,0 +1,93 @@
+====================================================================
+MOUSE RAIDER - INSTRUKCJA: FLOOR PRESETS (PROPY) ORAZ POKOJE "L"
+====================================================================
+
+1. JAK DZIALA SYSTEM FLOOR PRESETS?
+--------------------------------------------------------------------
+Przy generowaniu labiryntu (MazeGenerator.cs) kazdy zwykly pokoj
+(RoomTag.Normal) oraz slepy zaulek (RoomTag.DeadEnd) automatycznie
+dostaje losowe presety z propami na podlodze:
+
+  - Pokoj 1x1              -> 1 losowy preset
+  - Pokoj w ksztalcie "L"  -> 3 losowe presety (po 1 na kazda komorke)
+  - Duzy pokoj 2x2         -> 4 losowe presety (po 1 na kazda komorke)
+
+Pokoje specjalne (KeyRoom1, KeyRoom2, SafeRoom, PuzzleRoom,
+MazeEndRoom) NIE dostaja presetow podlogi, zeby nie przeszkadzac
+w zagadkach, ogniskach, serkach ani drzwiach koncowych.
+
+Kazdy wstawiony kafelek jest dodatkowo losowo obracany o 0, 90,
+180 lub 270 stopni, dzieki czemu nawet z kilku presetow pokoje
+wygladaja roznie.
+
+
+2. GDZIE ZNAJDUJA SIE PRESETY?
+--------------------------------------------------------------------
+Glowny folder automatyczny:
+  Assets/Resources/FloorPresets/
+
+Generator (MazeGeneratorConfig.GetAllFloorPresets) sam wczytuje
+WSZYSTKIE prefaby wrzucone do tego folderu - dziala to zarowno w
+Edytorze Unity, jak i w zbudowanej grze (.exe).
+
+Dodatkowo w pliku konfiguracyjnym MazeConfig (Assets/Settings/)
+znajduja sie dwa pola:
+  - Floor Preset Prefabs     -> opcjonalna lista dodatkowych prefabow
+  - Floor Preset Spawn Chance -> szansa (0..1) na pojawienie sie
+                                 presetu w danej komorce (domyslnie 1.0)
+
+
+3. JAK DODAC WLASNY PRESET PODLOGI (KROK PO KROKU)?
+--------------------------------------------------------------------
+Krok 1: W oknie Hierarchy w Unity kliknij prawym -> Create Empty
+        i nazwij go np. "FloorPreset_Beczki".
+        Upewnij sie, ze jego Transform ma Position (0, 0, 0).
+
+Krok 2: Wloz pod niego swoje obiekty 3D / propy (beczki, skrzynie,
+        filary, kosci, stoliki, gruz itd.).
+        - Poziom podlogi pokoju to Y = 0.
+        - Rozmiar jednego kafelka to 19m x 19m (od -9.5 do +9.5 w X i Z).
+
+Krok 3: Pamietaj o bezpiecznej strefie przy drzwiach!
+        - Drzwi w pokojach maja szerokosc 4m na srodkach scian.
+        - Najlepiej trzymac wieksze przeszkody wewnatrz obszaru
+          od -5.5m do +5.5m (zostawiajac ok. 4m wolnego pasa przy
+          scianach), zeby nigdy nie zablokowac wejscia do pokoju.
+
+Krok 4: Dodaj Collidery (BoxCollider / MeshCollider) do wszystkich
+        wiekszych propow!
+        - Dzieki colliderom:
+          * gracz i kot nie beda przenikac przez obiekty,
+          * kamera w pierwszej i trzeciej osobie nie wejdzie w sciany
+            obiektow,
+          * NavMesh automatycznie wypiecze sciezki kota wokol przeszkod.
+        - (Opcjonalnie) Do niskich przeszkod (ok. 0.5 - 1.2m) mozesz
+          dodac komponent/warstwe do wspinaczki, zeby mysz mogla na nie
+          wskakiwac (Space).
+
+Krok 5: NIE dawaj do presetu wlasnej pelnej podlogi (Cube 19x19 na Y=0),
+        poniewaz sam pokoj ma juz wlasna podloge - dwie podlogi na tym
+        samym poziomie moglyby migotac (Z-fighting). Dodawaj tylko
+        same propy / dywany / wystajace plytki.
+
+Krok 6: Przeciagnij gotowy obiekt z Hierarchy do folderu:
+        Assets/Resources/FloorPresets/
+        aby zapisac go jako Prefab, a nastepnie usun go ze sceny.
+
+Gotowe! Przy nastepnym generowaniu labiryntu nowy preset bedzie
+automatycznie losowany razem z pozostalymi.
+
+
+4. STARTOWE PRESETY I POKOJE "L"
+--------------------------------------------------------------------
+Jesli jeszcze ich nie wygenerowales, uruchom w gornym menu Unity:
+  Tools -> Maze Generator -> 2. Skonfiguruj System i Sciezki
+
+To polecenie utworzy:
+  - 3 startowe presety w Assets/Resources/FloorPresets/
+    (FloorPreset_Pillars, FloorPreset_Crates, FloorPreset_Rubble)
+    Uwaga: przy kolejnym uruchomieniu narzedzia Twoje zmodyfikowane
+    presety NIE zostana nadpisane.
+  - Pokoje w ksztalcie litery L: LRoom_2Doors oraz LRoom_3Doors
+    (zajmuja 3 komorki na siatce, 4. naroznik pozostaje wolny).
+====================================================================

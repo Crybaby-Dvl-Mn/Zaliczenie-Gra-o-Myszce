@@ -94,6 +94,10 @@ public class EnemyAttack : MonoBehaviour
         if (blockAttackDuringPlayerAnim && climbController != null && climbController.IsClimbing)
             return;
 
+        // Ochrona w SafeRoomie i MazeEndRoomie: brak ataku jesli gracz lub kot jest w ForbiddenZone
+        if (IsInAnyForbiddenZone(player.position) || IsInAnyForbiddenZone(transform.position))
+            return;
+
         Vector3 delta = player.position - transform.position;
         float horizontalDist = new Vector2(delta.x, delta.z).magnitude;
         float verticalDiff = Mathf.Abs(delta.y);
@@ -104,7 +108,13 @@ public class EnemyAttack : MonoBehaviour
                 return;
 
             lastAttackTime = Time.time;
-            playerHealth.TakeDamage(attackDamage);
+            playerHealth.TakeDamage(attackDamage, transform.position);
+
+            PlayerController pc = player.GetComponent<PlayerController>() ?? player.GetComponentInParent<PlayerController>();
+            if (pc != null && !playerHealth.IsDead)
+            {
+                pc.ApplyHitImpact(transform.position);
+            }
 
             IsStunned = true;
             stunEndTime = Time.time + attackStunDuration;
@@ -130,5 +140,16 @@ public class EnemyAttack : MonoBehaviour
         }
 
         return true;
+    }
+
+    private bool IsInAnyForbiddenZone(Vector3 point)
+    {
+        ForbiddenZone[] zones = FindObjectsByType<ForbiddenZone>(FindObjectsSortMode.None);
+        for (int i = 0; i < zones.Length; i++)
+        {
+            if (zones[i] != null && zones[i].ContainsPoint(point))
+                return true;
+        }
+        return false;
     }
 }

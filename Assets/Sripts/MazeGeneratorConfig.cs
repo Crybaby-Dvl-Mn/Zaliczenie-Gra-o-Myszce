@@ -140,6 +140,39 @@ public class MazeGeneratorConfig : ScriptableObject
     [Range(0f, 1f)]
     public float roomTorchSpawnChance = 0.5f;
 
+    [Header("Presety podlogi (Propy dla pokoi Normal i DeadEnd)")]
+    [Tooltip("Opcjonalna lista prefabow presetow podlogi 19x19m. Dodatkowo automatycznie wczytywane sa prefaby z Assets/Resources/FloorPresets.")]
+    public List<GameObject> floorPresetPrefabs = new List<GameObject>();
+    [Tooltip("Szansa (0-1) na wstawienie presetu podlogi w pojedynczej komorce pokoju Normal/DeadEnd")]
+    [Range(0f, 1f)]
+    public float floorPresetSpawnChance = 1.0f;
+
+    /// <summary>
+    /// Zwraca wszystkie dostepne presety podlogi (z Resources/FloorPresets oraz recznej listy).
+    /// </summary>
+    public List<GameObject> GetAllFloorPresets()
+    {
+        List<GameObject> result = new List<GameObject>();
+        GameObject[] loaded = Resources.LoadAll<GameObject>("FloorPresets");
+        if (loaded != null)
+        {
+            for (int i = 0; i < loaded.Length; i++)
+            {
+                if (loaded[i] != null && !result.Contains(loaded[i]))
+                    result.Add(loaded[i]);
+            }
+        }
+        if (floorPresetPrefabs != null)
+        {
+            for (int i = 0; i < floorPresetPrefabs.Count; i++)
+            {
+                if (floorPresetPrefabs[i] != null && !result.Contains(floorPresetPrefabs[i]))
+                    result.Add(floorPresetPrefabs[i]);
+            }
+        }
+        return result;
+    }
+
     /// <summary>
     /// Zwraca krok siatki (rozmiar pokoju + dlugosc korytarza jesli korytarze sa uzywane).
     /// </summary>
