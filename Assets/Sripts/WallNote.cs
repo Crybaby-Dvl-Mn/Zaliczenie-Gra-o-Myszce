@@ -29,6 +29,7 @@ public class WallNote : MonoBehaviour
     private bool isCollected = false;
     private MeshRenderer paperRenderer;
     private Material paperMaterial;
+    private static Texture2D sharedPaperTexture;
     private Color basePaperColor = new Color(0.97f, 0.97f, 0.97f, 1f);
     private float gleamTimer = 0f;
 
@@ -73,6 +74,28 @@ public class WallNote : MonoBehaviour
         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
         if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
         return mat;
+    }
+
+    private static Texture2D GetSharedPaperTexture()
+    {
+        if (sharedPaperTexture != null) return sharedPaperTexture;
+        const int sz = 128;
+        sharedPaperTexture = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+        for (int y = 0; y < sz; y++)
+        {
+            for (int x = 0; x < sz; x++)
+            {
+                float nx = x / (float)sz;
+                float ny = y / (float)sz;
+                float grain = Mathf.PerlinNoise(nx * 18f, ny * 18f) * 0.14f + Mathf.PerlinNoise(nx * 45f, ny * 45f) * 0.06f;
+                float edgeDist = Mathf.Min(Mathf.Min(nx, 1f - nx), Mathf.Min(ny, 1f - ny));
+                float edgeDarken = Mathf.Lerp(0.76f, 1.0f, Mathf.Clamp01(edgeDist * 8f));
+                float v = Mathf.Clamp01((0.88f + grain - 0.08f) * edgeDarken);
+                sharedPaperTexture.SetPixel(x, y, new Color(v, v * 0.96f, v * 0.88f, 1f));
+            }
+        }
+        sharedPaperTexture.Apply();
+        return sharedPaperTexture;
     }
 
     /// <summary>
@@ -169,6 +192,11 @@ public class WallNote : MonoBehaviour
             paperMaterial.color = basePaperColor;
             if (paperMaterial.HasProperty("_BaseColor"))
                 paperMaterial.SetColor("_BaseColor", basePaperColor);
+
+            Texture2D paperTex = GetSharedPaperTexture();
+            paperMaterial.mainTexture = paperTex;
+            if (paperMaterial.HasProperty("_BaseMap"))
+                paperMaterial.SetTexture("_BaseMap", paperTex);
 
             paperMaterial.EnableKeyword("_EMISSION");
         }

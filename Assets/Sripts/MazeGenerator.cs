@@ -976,6 +976,10 @@ public class MazeGenerator : MonoBehaviour
                 {
                     SpawnCheeseInKeyRoom(obj, room.template.tag);
                 }
+                else if (room.template.tag == RoomTag.SafeRoom)
+                {
+                    SafeRoomDecorator.DecorateSafeRoom(obj, config.cellSize, 0.4f, 1.5f);
+                }
                 else if (room.template.tag == RoomTag.MazeEndRoom)
                 {
                     SetupMazeEndRoom(obj, room);
@@ -1161,9 +1165,148 @@ public class MazeGenerator : MonoBehaviour
                 {
                     GameObject corridorObj = Instantiate(chosenPrefab, midPoint, corridorRot, generatedRoot.transform);
                     corridorObj.name = $"Corridor_({fromCell.x},{fromCell.y})_to_({toCell.x},{toCell.y})";
+                    SpawnRandomCorridorArches(corridorObj, chosenPrefab.name);
                 }
             }
         }
+    }
+
+    private void SpawnRandomCorridorArches(GameObject corridorObj, string prefabName)
+    {
+        if (corridorObj == null) return;
+
+        // Dopasuj szerokosc luku do konkretnego typu korytarza
+        float width = 3.5f;
+        if (!string.IsNullOrEmpty(prefabName))
+        {
+            if (prefabName.Contains("Narrow")) width = 3.0f;
+            else if (prefabName.Contains("Pillars")) width = 4.0f;
+        }
+
+        // Losowo 0 (~25%), 1 (~45%) lub 2 (~30%) luki na korytarz
+        double roll = rng.NextDouble();
+        float[] zPositions;
+        if (roll < 0.25) return;
+        else if (roll < 0.70) zPositions = new float[] { 0f };
+        else zPositions = new float[] { -2.2f, 2.2f };
+
+        Material stoneMat = CreateUrpCompatibleMaterial(new Color(0.27f, 0.27f, 0.30f));
+        Material woodMat = CreateUrpCompatibleMaterial(new Color(0.25f, 0.15f, 0.09f));
+
+        for (int i = 0; i < zPositions.Length; i++)
+        {
+            bool useStoneArch = rng.NextDouble() < 0.55;
+            if (useStoneArch)
+                BuildStoneArch(corridorObj.transform, zPositions[i], width, stoneMat, i);
+            else
+                BuildTimberFrameArch(corridorObj.transform, zPositions[i], width, woodMat, i);
+        }
+    }
+
+    private void BuildStoneArch(Transform parent, float localZ, float corridorWidth, Material stoneMat, int index)
+    {
+        GameObject arch = new GameObject($"StoneArch_{index}");
+        arch.transform.SetParent(parent, false);
+        arch.transform.localPosition = new Vector3(0f, 0f, localZ);
+
+        float wallTopY = 7.0f;
+        float halfW = corridorWidth * 0.5f;
+        float pilasterX = halfW - 0.11f;
+
+        // Pelnowymiarowe pilastry boczne az do gornej krawedzi sciany (7m) - bez colliderow
+        CreateArchPart(arch.transform, "Pilaster_L", new Vector3(-pilasterX, wallTopY * 0.5f, 0f), new Vector3(0.22f, wallTopY, 0.64f), Quaternion.identity, stoneMat);
+        CreateArchPart(arch.transform, "Pilaster_R", new Vector3(pilasterX, wallTopY * 0.5f, 0f), new Vector3(0.22f, wallTopY, 0.64f), Quaternion.identity, stoneMat);
+
+        // Zaokraglony luk z segmentow + kamienne wypelnienie (spandrel) nad lukiem do 7m
+        float springY = 4.05f;
+        float archRadiusX = halfW - 0.08f;
+        float archRadiusY = 1.55f;
+        int segments = 9;
+        for (int s = 0; s < segments; s++)
+        {
+            float t = (s + 0.5f) / segments;
+            float angle = Mathf.Lerp(Mathf.PI, 0f, t);
+            float x = Mathf.Cos(angle) * archRadiusX;
+            float y = springY + Mathf.Sin(angle) * archRadiusY;
+            float tiltZ = (angle - Mathf.PI * 0.5f) * Mathf.Rad2Deg;
+
+            bool isKeystone = (s == segments / 2);
+            Vector3 segScale = isKeystone
+                ? new Vector3(0.66f, 0.58f, 0.72f)
+                : new Vector3(0.72f, 0.38f, 0.64f);
+
+            CreateArchPart(arch.transform, isKeystone ? "Keystone" : $"ArchSeg_{s}",
+                new Vector3(x, y, 0f), segScale, Quaternion.Euler(0f, 0f, tiltZ), stoneMat);
+
+            // Kamienny "filling" nad kazdym segmentem luku az do gornej krawedzi scian (7m)
+            float fillBottomY = y + 0.05f;
+            float fillHeight = Mathf.Max(0.25f, wallTopY - fillBottomY);
+            CreateArchPart(arch.transform, $"ArchSpandrel_{s}",
+                new Vector3(x, fillBottomY + fillHeight * 0.5f, 0f),
+                new Vector3(corridorWidth / segments + 0.16f, fillHeight, 0.44f),
+                Quaternion.identity, stoneMat);
+        }
+
+        // Gorna belka wienczaca luk na 7m
+        CreateArchPart(arch.transform, "ArchCrownHeader",
+            new Vector3(0f, wallTopY - 0.16f, 0f),
+            new Vector3(corridorWidth + 0.1f, 0.34f, 0.68f),
+            Quaternion.identity, stoneMat);
+    }
+
+    private void BuildTimberFrameArch(Transform parent, float localZ, float corridorWidth, Material woodMat, int index)
+    {
+        GameObject frame = new GameObject($"TimberArch_{index}");
+        frame.transform.SetParent(parent, false);
+        frame.transform.localPosition = new Vector3(0f, 0f, localZ);
+
+        float wallTopY = 7.0f;
+        float halfW = corridorWidth * 0.5f;
+        float beamY = 5.15f;
+        float postX = halfW - 0.11f;
+
+        // Pelne pionowe slupy do 7m + glowna belka poprzeczna + gorna belka
+        CreateArchPart(frame.transform, "Post_L", new Vector3(-postX, wallTopY * 0.5f, 0f), new Vector3(0.22f, wallTopY, 0.46f), Quaternion.identity, woodMat);
+        CreateArchPart(frame.transform, "Post_R", new Vector3(postX, wallTopY * 0.5f, 0f), new Vector3(0.22f, wallTopY, 0.46f), Quaternion.identity, woodMat);
+        CreateArchPart(frame.transform, "MainBeam", new Vector3(0f, beamY, 0f), new Vector3(corridorWidth + 0.1f, 0.38f, 0.52f), Quaternion.identity, woodMat);
+        CreateArchPart(frame.transform, "TopHeaderBeam", new Vector3(0f, wallTopY - 0.16f, 0f), new Vector3(corridorWidth + 0.1f, 0.34f, 0.50f), Quaternion.identity, woodMat);
+
+        // Wypelnienie (kratownica + belka srodkowa) miedzy glowna belka a gora sciany (5.15m -> 7.0m)
+        float upperHeight = wallTopY - beamY;
+        CreateArchPart(frame.transform, "UpperInfillPanel",
+            new Vector3(0f, beamY + upperHeight * 0.5f, 0f),
+            new Vector3(corridorWidth - 0.16f, upperHeight - 0.1f, 0.26f),
+            Quaternion.identity, woodMat);
+
+        float[] strutXs = { -halfW * 0.45f, 0f, halfW * 0.45f };
+        for (int i = 0; i < strutXs.Length; i++)
+        {
+            CreateArchPart(frame.transform, $"UpperStrut_{i}",
+                new Vector3(strutXs[i], beamY + upperHeight * 0.5f, 0f),
+                new Vector3(0.20f, upperHeight, 0.42f),
+                Quaternion.identity, woodMat);
+        }
+
+        // Skosne zastrzaly w naroznikach pod belka
+        CreateArchPart(frame.transform, "Brace_L", new Vector3(-postX + 0.46f, beamY - 0.48f, 0f), new Vector3(0.20f, 1.35f, 0.34f), Quaternion.Euler(0f, 0f, -45f), woodMat);
+        CreateArchPart(frame.transform, "Brace_R", new Vector3(postX - 0.46f, beamY - 0.48f, 0f), new Vector3(0.20f, 1.35f, 0.34f), Quaternion.Euler(0f, 0f, 45f), woodMat);
+    }
+
+    private static void CreateArchPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Quaternion localRot, Material mat)
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obj.name = partName;
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = localPos;
+        obj.transform.localRotation = localRot;
+        obj.transform.localScale = localScale;
+
+        Collider col = obj.GetComponent<Collider>();
+        if (col != null) DestroyImmediate(col);
+
+        MeshRenderer mr = obj.GetComponent<MeshRenderer>();
+        if (mr != null && mat != null)
+            mr.sharedMaterial = mat;
     }
 
     private void SealUnconnectedPorts()
@@ -1192,6 +1335,87 @@ public class MazeGenerator : MonoBehaviour
                 closure.name = $"Closure_{dir}_({cell.x},{cell.y})";
             }
         }
+
+        // Wielkie podwojne wrota w wejsciu ze strefy tutoriala do KeyRoom1 (port z allowMazeConnection == false)
+        if (keyRoom1Instance != null && keyRoom1Instance.worldPorts != null)
+        {
+            for (int p = 0; p < keyRoom1Instance.worldPorts.Count; p++)
+            {
+                RoomPort wp = keyRoom1Instance.worldPorts[p];
+                if (wp == null || wp.allowMazeConnection) continue;
+
+                Vector2Int cell = keyRoom1Instance.gridPosition + wp.cellOffset;
+                Vector3 cellWorldPos = new Vector3(cell.x * gridStep, 0f, cell.y * gridStep);
+                Vector3 wallPos = cellWorldPos + wp.direction.ToWorldVector() * halfRoomSize;
+                Quaternion wallRot = Quaternion.Euler(0, wp.direction.ToAngle(), 0);
+
+                SpawnTutorialDoubleGate(wallPos, wallRot);
+            }
+        }
+    }
+
+    private void SpawnTutorialDoubleGate(Vector3 wallPos, Quaternion wallRot)
+    {
+        GameObject gateRoot = new GameObject("TutorialEntrance_DoubleGate");
+        gateRoot.transform.SetParent(generatedRoot.transform, false);
+        gateRoot.transform.position = wallPos;
+        gateRoot.transform.rotation = wallRot;
+
+        Material woodMat = CreateUrpCompatibleMaterial(new Color(0.20f, 0.12f, 0.07f));
+        Material ironMat = CreateUrpCompatibleMaterial(new Color(0.11f, 0.11f, 0.13f));
+
+        // Dwa potezne skrzydla wrot (4.0m x 6.0m)
+        float[] sideX = { -1.01f, 1.01f };
+        for (int s = 0; s < 2; s++)
+        {
+            GameObject leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            leaf.name = s == 0 ? "GateLeaf_Left" : "GateLeaf_Right";
+            leaf.transform.SetParent(gateRoot.transform, false);
+            leaf.transform.localPosition = new Vector3(sideX[s], 2.98f, 0f);
+            leaf.transform.localScale = new Vector3(1.94f, 5.96f, 0.34f);
+            leaf.GetComponent<MeshRenderer>().sharedMaterial = woodMat;
+
+            // Okucia poziome na kazdym skrzydle
+            float[] bandY = { 1.15f, 3.0f, 4.85f };
+            for (int b = 0; b < bandY.Length; b++)
+            {
+                GameObject band = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                band.name = $"IronBand_{s}_{b}";
+                band.transform.SetParent(gateRoot.transform, false);
+                band.transform.localPosition = new Vector3(sideX[s], bandY[b], 0f);
+                band.transform.localScale = new Vector3(1.96f, 0.22f, 0.40f);
+                band.GetComponent<MeshRenderer>().sharedMaterial = ironMat;
+                Collider bc = band.GetComponent<Collider>();
+                if (bc != null) DestroyImmediate(bc);
+            }
+
+            // Kladki / uchwyty
+            GameObject handle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            handle.name = $"GateHandle_{s}";
+            handle.transform.SetParent(gateRoot.transform, false);
+            handle.transform.localPosition = new Vector3(s == 0 ? -0.26f : 0.26f, 2.0f, 0f);
+            handle.transform.localScale = new Vector3(0.14f, 0.42f, 0.48f);
+            handle.GetComponent<MeshRenderer>().sharedMaterial = ironMat;
+            Collider hc = handle.GetComponent<Collider>();
+            if (hc != null) DestroyImmediate(hc);
+        }
+
+        // Srodkowa listwa laczaca i rama gorna
+        GameObject seam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        seam.name = "GateCenterSeam";
+        seam.transform.SetParent(gateRoot.transform, false);
+        seam.transform.localPosition = new Vector3(0f, 2.98f, 0f);
+        seam.transform.localScale = new Vector3(0.12f, 5.96f, 0.38f);
+        seam.GetComponent<MeshRenderer>().sharedMaterial = ironMat;
+
+        GameObject frameTop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        frameTop.name = "GateTopBeam";
+        frameTop.transform.SetParent(gateRoot.transform, false);
+        frameTop.transform.localPosition = new Vector3(0f, 6.02f, 0f);
+        frameTop.transform.localScale = new Vector3(4.25f, 0.28f, 0.48f);
+        frameTop.GetComponent<MeshRenderer>().sharedMaterial = ironMat;
+        Collider fc = frameTop.GetComponent<Collider>();
+        if (fc != null) DestroyImmediate(fc);
     }
 
     private void InstantiateWallNotes()
@@ -1591,6 +1815,10 @@ public class MazeGenerator : MonoBehaviour
 
                 GameObject presetObj = Instantiate(presetPrefab, cellCenter, rot, room.instance.transform);
                 presetObj.name = $"FloorPreset_{cell.x}_{cell.y}_{presetPrefab.name}";
+                if (presetPrefab.name.Contains("WaterDrain") && presetObj.GetComponent<WaterDrainPourEffect>() == null)
+                {
+                    presetObj.AddComponent<WaterDrainPourEffect>();
+                }
             }
         }
     }

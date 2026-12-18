@@ -40,6 +40,7 @@ public class CheeseSniffController : MonoBehaviour
     public float sniffPitch = 1.30f;
 
     private AudioSource sniffSource;
+    private bool isFadingSniffAudio = false;
 
     // UI Slidera na dole ekranu
     private GameObject sliderRoot;
@@ -103,6 +104,7 @@ public class CheeseSniffController : MonoBehaviour
         }
 
         HandleSniffInput();
+        UpdateSniffAudioFade();
         UpdateTrails();
     }
 
@@ -537,10 +539,10 @@ public class CheeseSniffController : MonoBehaviour
         rootRt.pivot = new Vector2(0.5f, 0f);
         rootRt.anchoredPosition = new Vector2(0f, 105f);
         rootRt.sizeDelta = new Vector2(360f, 44f);
-        sliderRoot.GetComponent<Image>().color = new Color(0.08f, 0.07f, 0.065f, 0.90f);
+        sliderRoot.GetComponent<Image>().color = new Color(0.04f, 0.035f, 0.03f, 0.94f);
         Outline slOut = sliderRoot.GetComponent<Outline>();
-        slOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.95f);
-        slOut.effectDistance = new Vector2(2f, -2f);
+        slOut.effectColor = new Color(0.60f, 0.49f, 0.29f, 0.95f);
+        slOut.effectDistance = new Vector2(1.5f, -1.5f);
 
         // Slider
         GameObject slObj = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
@@ -575,7 +577,7 @@ public class CheeseSniffController : MonoBehaviour
         fillRt.anchorMax = Vector2.one;
         fillRt.offsetMin = Vector2.zero;
         fillRt.offsetMax = Vector2.zero;
-        fillObj.GetComponent<Image>().color = new Color(0.82f, 0.56f, 0.15f, 1f);
+        fillObj.GetComponent<Image>().color = new Color(0.76f, 0.62f, 0.30f, 1f);
 
         chargeSlider = slObj.GetComponent<Slider>();
         chargeSlider.fillRect = fillRt;
@@ -595,9 +597,10 @@ public class CheeseSniffController : MonoBehaviour
 
         sliderLabel = lblObj.AddComponent<TextMeshProUGUI>();
         sliderLabel.text = "Sniffing for cheese...";
-        sliderLabel.fontSize = 15f;
+        sliderLabel.fontSize = 14f;
         sliderLabel.fontStyle = FontStyles.Bold;
-        sliderLabel.color = new Color(0.92f, 0.85f, 0.68f, 1f);
+        sliderLabel.characterSpacing = 1.5f;
+        sliderLabel.color = new Color(0.89f, 0.85f, 0.74f, 1f);
         sliderLabel.alignment = TextAlignmentOptions.Center;
         sliderLabel.raycastTarget = false;
 
@@ -644,6 +647,7 @@ public class CheeseSniffController : MonoBehaviour
             sniffSource.spatialBlend = 0f;
         }
 
+        isFadingSniffAudio = false;
         sniffSource.clip = sniffClip;
         sniffSource.volume = sniffVolume;
         sniffSource.pitch = sniffPitch;
@@ -655,7 +659,27 @@ public class CheeseSniffController : MonoBehaviour
     {
         if (sniffSource != null && sniffSource.isPlaying)
         {
+            isFadingSniffAudio = true;
+        }
+    }
+
+    private void UpdateSniffAudioFade()
+    {
+        if (!isFadingSniffAudio || sniffSource == null) return;
+
+        if (!sniffSource.isPlaying)
+        {
+            isFadingSniffAudio = false;
+            return;
+        }
+
+        float fadeSpeed = sniffVolume / 0.45f;
+        sniffSource.volume = Mathf.MoveTowards(sniffSource.volume, 0f, fadeSpeed * Time.deltaTime);
+        if (sniffSource.volume <= 0.005f)
+        {
             sniffSource.Stop();
+            sniffSource.volume = sniffVolume;
+            isFadingSniffAudio = false;
         }
     }
 }

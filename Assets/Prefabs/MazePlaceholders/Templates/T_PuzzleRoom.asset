@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: PuzzleRoom
   tag: 4
   gridSize: {x: 1, y: 1}
+  customOccupiedCells: []
   prefab: {fileID: 2275923150984409107, guid: 3b85946f1ea6519438d423237f06e3d8, type: 3}
   ports:
   - direction: 0

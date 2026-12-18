@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: Room_2Doors_Opposite
   tag: 0
   gridSize: {x: 1, y: 1}
+  customOccupiedCells: []
   prefab: {fileID: 5436028347978729955, guid: cf4fb8b04512e2e4aa21715293fe6684, type: 3}
   ports:
   - direction: 0

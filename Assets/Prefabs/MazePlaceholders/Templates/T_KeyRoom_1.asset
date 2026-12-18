@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: KeyRoom_1
   tag: 1
   gridSize: {x: 1, y: 1}
+  customOccupiedCells: []
   prefab: {fileID: 4508941688379622568, guid: faa998a67e202d040811461fff6a38e1, type: 3}
   ports:
   - direction: 1

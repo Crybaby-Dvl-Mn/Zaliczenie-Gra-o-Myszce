@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: BigRoom_1Door
   tag: 5
   gridSize: {x: 2, y: 2}
+  customOccupiedCells: []
   prefab: {fileID: 4675470171775331272, guid: 83b6c4e1d3a08ae4fbfe05743ba5dd6a, type: 3}
   ports:
   - direction: 0

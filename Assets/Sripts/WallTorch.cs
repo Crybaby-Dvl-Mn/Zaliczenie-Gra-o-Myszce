@@ -155,6 +155,20 @@ public class WallTorch : MonoBehaviour
 
         // Gdy ciemnosc jest wylaczona klawiszem P, pochodnie swieca normalnie
         bool darknessOff = darknessController != null && !darknessController.enableDarkness;
+
+        // Optymalizacja: pochodnie daleko poza zasiegiem mgly usypiaja czasteczki i swiatlo bez PerlinNoise
+        if (!darknessOff && dist > flameAppearDist + 6f)
+        {
+            currentFlameFactor = 0f;
+            currentLightFactor = 0f;
+            if (torchLight != null && torchLight.enabled) torchLight.enabled = false;
+            if (flameRenderer != null && flameRenderer.enabled) flameRenderer.enabled = false;
+            PauseParticles(flameParticles);
+            PauseParticles(emberParticles);
+            PauseParticles(smokeParticles);
+            if (fireAudioSource != null && fireAudioSource.isPlaying) fireAudioSource.Pause();
+            return;
+        }
         float targetFlame = darknessOff ? 1f : Mathf.InverseLerp(flameAppearDist, fullBrightnessDistance, dist);
         float targetLight = darknessOff ? 1f : Mathf.InverseLerp(fogEnd + 1f, fullBrightnessDistance, dist);
 
@@ -234,12 +248,20 @@ public class WallTorch : MonoBehaviour
     private void UpdateParticleEmission(ParticleSystem ps, float baseRate, bool active)
     {
         if (ps == null) return;
+        if (active && ps.isPaused)
+            ps.Play();
         var emission = ps.emission;
         emission.enabled = active;
         if (active)
         {
             emission.rateOverTime = baseRate * currentFlameFactor;
         }
+    }
+
+    private static void PauseParticles(ParticleSystem ps)
+    {
+        if (ps != null && ps.isPlaying)
+            ps.Pause();
     }
 
     private Vector3 GetFlameOriginPosition()
@@ -316,6 +338,8 @@ public class WallTorch : MonoBehaviour
             psr.sharedMaterial = GetSharedFlameMaterial();
             psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             psr.receiveShadows = false;
+            psr.maxParticleSize = 0.35f;
+            psr.sortingFudge = 2.0f;
         }
     }
 
@@ -452,6 +476,8 @@ public class WallTorch : MonoBehaviour
             psr.sharedMaterial = GetSharedSmokeMaterial();
             psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             psr.receiveShadows = false;
+            psr.maxParticleSize = 0.45f;
+            psr.sortingFudge = 2.5f;
         }
     }
 
@@ -510,6 +536,8 @@ public class WallTorch : MonoBehaviour
         sharedSmokeMaterial = new Material(shader);
         Texture2D tex = GetSharedSoftTexture();
         sharedSmokeMaterial.mainTexture = tex;
+        sharedSmokeMaterial.SetOverrideTag("RenderType", "Transparent");
+        sharedSmokeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         if (sharedSmokeMaterial.HasProperty("_BaseMap"))
             sharedSmokeMaterial.SetTexture("_BaseMap", tex);
         if (sharedSmokeMaterial.HasProperty("_Surface"))
@@ -522,6 +550,8 @@ public class WallTorch : MonoBehaviour
             sharedSmokeMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         if (sharedSmokeMaterial.HasProperty("_ZWrite"))
             sharedSmokeMaterial.SetInt("_ZWrite", 0);
+        if (sharedSmokeMaterial.HasProperty("_ZTest"))
+            sharedSmokeMaterial.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.LessEqual);
 
         sharedSmokeMaterial.renderQueue = 3000;
         return sharedSmokeMaterial;
@@ -538,6 +568,8 @@ public class WallTorch : MonoBehaviour
         sharedFlameMaterial = new Material(shader);
         Texture2D tex = GetSharedSoftTexture();
         sharedFlameMaterial.mainTexture = tex;
+        sharedFlameMaterial.SetOverrideTag("RenderType", "Transparent");
+        sharedFlameMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         if (sharedFlameMaterial.HasProperty("_BaseMap"))
             sharedFlameMaterial.SetTexture("_BaseMap", tex);
         if (sharedFlameMaterial.HasProperty("_Surface"))
@@ -550,6 +582,8 @@ public class WallTorch : MonoBehaviour
             sharedFlameMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
         if (sharedFlameMaterial.HasProperty("_ZWrite"))
             sharedFlameMaterial.SetInt("_ZWrite", 0);
+        if (sharedFlameMaterial.HasProperty("_ZTest"))
+            sharedFlameMaterial.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.LessEqual);
 
         sharedFlameMaterial.renderQueue = 3001;
         return sharedFlameMaterial;

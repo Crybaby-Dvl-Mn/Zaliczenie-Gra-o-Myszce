@@ -11,6 +11,15 @@ public static class AudioTrimmerEditor
 {
     private const string SourcePath = "Assets/Audio/impactGlass_light_004.ogg";
     private const string TrimmedPath = "Assets/Audio/impactGlass_light_004_trimmed.wav";
+    private static readonly string[] BookAudioSources =
+    {
+        "Assets/Audio/bookOpen.ogg",
+        "Assets/Audio/bookClose.ogg",
+        "Assets/Audio/bookFlip1.ogg",
+        "Assets/Audio/bookFlip2.ogg",
+        "Assets/Audio/bookFlip3.ogg",
+        "Assets/Audio/bookPlace1.ogg"
+    };
     private const string TensionChaseSourcePath = "Assets/Audio/421606__jesskawaiixxx__tension-and-chase-disturbed-horror-loop.mp3";
     private const string CatTensionPath = "Assets/Audio/cat_tension.wav";
     private const string CatChasePath = "Assets/Audio/cat_chase.wav";
@@ -28,10 +37,23 @@ public static class AudioTrimmerEditor
         {
             TrimHoverClip();
         }
+        foreach (string src in BookAudioSources)
+        {
+            string dst = GetTrimmedWavPath(src);
+            if (!File.Exists(dst) && File.Exists(src))
+            {
+                TrimLeadingSilence(src, dst, 0.012f);
+            }
+        }
         if ((!File.Exists(CatTensionPath) || !File.Exists(CatChasePath)) && File.Exists(TensionChaseSourcePath))
         {
             SplitTensionAndChase();
         }
+    }
+
+    private static string GetTrimmedWavPath(string srcPath)
+    {
+        return Path.ChangeExtension(srcPath, null) + "_trimmed.wav";
     }
 
     [MenuItem("Tools/Audio/Split Tension and Chase (35s)")]
@@ -90,10 +112,25 @@ public static class AudioTrimmerEditor
     [MenuItem("Tools/Audio/Trim Hover Sound Silence")]
     public static void TrimHoverClip()
     {
-        AudioClip src = AssetDatabase.LoadAssetAtPath<AudioClip>(SourcePath);
+        TrimLeadingSilence(SourcePath, TrimmedPath, 0.015f);
+    }
+
+    [MenuItem("Tools/Audio/Trim Book Sounds Silence")]
+    public static void TrimBookClips()
+    {
+        foreach (string src in BookAudioSources)
+        {
+            if (File.Exists(src))
+                TrimLeadingSilence(src, GetTrimmedWavPath(src), 0.012f);
+        }
+    }
+
+    private static void TrimLeadingSilence(string srcPath, string dstPath, float threshold)
+    {
+        AudioClip src = AssetDatabase.LoadAssetAtPath<AudioClip>(srcPath);
         if (src == null)
         {
-            Debug.LogWarning($"[AudioTrimmerEditor] Nie znaleziono pliku: {SourcePath}");
+            Debug.LogWarning($"[AudioTrimmerEditor] Nie znaleziono pliku: {srcPath}");
             return;
         }
 
@@ -110,11 +147,10 @@ public static class AudioTrimmerEditor
         float[] samples = new float[totalFrames * channels];
         if (!src.GetData(samples, 0))
         {
-            Debug.LogWarning("[AudioTrimmerEditor] Nie udalo sie odczytac probek audio.");
+            Debug.LogWarning($"[AudioTrimmerEditor] Nie udalo sie odczytac probek audio: {srcPath}");
             return;
         }
 
-        const float threshold = 0.015f;
         int startFrame = 0;
         for (int f = 0; f < totalFrames; f++)
         {
@@ -138,21 +174,13 @@ public static class AudioTrimmerEditor
         int trimmedFrames = totalFrames - startFrame;
         if (trimmedFrames <= 0) return;
 
-        WriteWavFile(TrimmedPath, samples, startFrame, trimmedFrames, channels, frequency);
-        AssetDatabase.ImportAsset(TrimmedPath, ImportAssetOptions.ForceUpdate);
+        WriteWavFile(dstPath, samples, startFrame, trimmedFrames, channels, frequency);
+        AssetDatabase.ImportAsset(dstPath, ImportAssetOptions.ForceUpdate);
 
         // Ustawiamy DecompressOnLoad dla natychmiastowego odtwarzania
-        AudioImporter importer = AssetImporter.GetAtPath(TrimmedPath) as AudioImporter;
-        if (importer != null)
-        {
-            AudioImporterSampleSettings settings = importer.defaultSampleSettings;
-            settings.loadType = AudioClipLoadType.DecompressOnLoad;
-            settings.preloadAudioData = true;
-            importer.defaultSampleSettings = settings;
-            importer.SaveAndReimport();
-        }
+        ConfigureClipImport(dstPath, AudioClipLoadType.DecompressOnLoad);
 
-        Debug.Log($"[AudioTrimmerEditor] Przycieto {startFrame / (float)frequency * 1000f:F1} ms ciszy -> zapisano {TrimmedPath}");
+        Debug.Log($"[AudioTrimmerEditor] Przycieto {startFrame / (float)frequency * 1000f:F1} ms ciszy -> zapisano {dstPath}");
     }
 
     private static void WriteWavFile(string path, float[] allSamples, int startFrame, int frameCount, int channels, int sampleRate)

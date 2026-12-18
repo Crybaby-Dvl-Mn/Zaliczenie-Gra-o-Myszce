@@ -88,6 +88,8 @@ public class CameraRig : MonoBehaviour
     private float smoothedYaw;
     private float smoothedPitch = 20f;
     private float yawVelocity;
+    private readonly RaycastHit[] camSphereCastBuffer = new RaycastHit[24];
+    private bool isPlayerMaterialTransparent = false;
     private float pitchVelocity;
 
     private Vector3 smoothedPivotPos;
@@ -181,9 +183,10 @@ public class CameraRig : MonoBehaviour
                 if (fadeRenderers[i] != null)
                 {
                     fadeMaterials[i] = fadeRenderers[i].material;
-                    SetMaterialTransparent(fadeMaterials[i]);
+                    SetMaterialOpaque(fadeMaterials[i]);
                 }
             }
+            isPlayerMaterialTransparent = false;
         }
     }
 
@@ -288,20 +291,20 @@ public class CameraRig : MonoBehaviour
         Vector3 dir = orbitRot * new Vector3(0f, 0f, -1f);
 
         float targetDist = tpsDistance;
-        RaycastHit[] hits = Physics.SphereCastAll(smoothedPivotPos, cameraCollisionRadius, dir, tpsDistance, collisionMask, QueryTriggerInteraction.Ignore);
+        int hitCount = Physics.SphereCastNonAlloc(smoothedPivotPos, cameraCollisionRadius, dir, camSphereCastBuffer, tpsDistance, collisionMask, QueryTriggerInteraction.Ignore);
         float closestValidDist = float.MaxValue;
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            Collider col = hits[i].collider;
+            Collider col = camSphereCastBuffer[i].collider;
             if (col == null) continue;
             // Ignoruj samego gracza oraz przedmioty do podnoszenia (CheeseKey)
             if (player != null && (col.transform == player || col.transform.IsChildOf(player))) continue;
             if (col.GetComponent<CheeseKey>() != null || col.GetComponentInParent<CheeseKey>() != null) continue;
 
-            if (hits[i].distance < closestValidDist)
+            if (camSphereCastBuffer[i].distance < closestValidDist)
             {
-                closestValidDist = hits[i].distance;
+                closestValidDist = camSphereCastBuffer[i].distance;
             }
         }
 
@@ -544,6 +547,20 @@ public class CameraRig : MonoBehaviour
         }
 
         bool renderersVisible = alpha > 0.01f;
+        bool wantTransparent = alpha < 0.99f;
+
+        if (fadeMaterials != null && wantTransparent != isPlayerMaterialTransparent)
+        {
+            isPlayerMaterialTransparent = wantTransparent;
+            for (int i = 0; i < fadeMaterials.Length; i++)
+            {
+                if (fadeMaterials[i] == null) continue;
+                if (wantTransparent)
+                    SetMaterialTransparent(fadeMaterials[i]);
+                else
+                    SetMaterialOpaque(fadeMaterials[i]);
+            }
+        }
 
         for (int i = 0; i < fadeRenderers.Length; i++)
         {
@@ -604,6 +621,27 @@ public class CameraRig : MonoBehaviour
         mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         if (mat.HasProperty("_Mode"))
             mat.SetFloat("_Mode", 2f); // Fade mode
+    }
+
+    void SetMaterialOpaque(Material mat)
+    {
+        if (mat == null) return;
+
+        if (mat.HasProperty("_Surface"))
+            mat.SetFloat("_Surface", 0f); // Opaque
+
+        mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        mat.DisableKeyword("_ALPHABLEND_ON");
+
+        mat.SetOverrideTag("RenderType", "Opaque");
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+        mat.SetInt("_ZWrite", 1);
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+        if (mat.HasProperty("_Mode"))
+            mat.SetFloat("_Mode", 0f);
     }
 }
 

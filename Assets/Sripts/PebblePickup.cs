@@ -17,7 +17,8 @@ public class PebblePickup : MonoBehaviour
     private bool isCollected = false;
     private MeshRenderer meshRenderer;
     private Material pebbleMat;
-    private Color baseColor = new Color(0.45f, 0.44f, 0.42f, 1f);
+    private Color baseColor = new Color(0.55f, 0.54f, 0.50f, 1f);
+    private Vector3 baseLocalScale;
     private float gleamTimer = 0f;
 
     public bool IsCollected => isCollected;
@@ -69,6 +70,7 @@ public class PebblePickup : MonoBehaviour
 
     private void SetupVisualEffects()
     {
+        baseLocalScale = transform.localScale;
         meshRenderer = GetComponent<MeshRenderer>();
         if (meshRenderer != null)
         {
@@ -79,22 +81,22 @@ public class PebblePickup : MonoBehaviour
         if (transform.Find("PebbleOutline") == null)
         {
             MeshFilter mf = GetComponent<MeshFilter>();
-            if (mf != null && mf.sharedMesh != null)
+            Shader outlineShader = Shader.Find("Custom/InvertedOutline");
+            if (mf != null && mf.sharedMesh != null && outlineShader != null)
             {
                 GameObject outlineObj = new GameObject("PebbleOutline");
                 outlineObj.transform.SetParent(transform, false);
-                outlineObj.transform.localScale = new Vector3(1.18f, 1.24f, 1.18f);
+                outlineObj.transform.localScale = Vector3.one;
 
                 MeshFilter omf = outlineObj.AddComponent<MeshFilter>();
                 omf.sharedMesh = mf.sharedMesh;
 
                 MeshRenderer omr = outlineObj.AddComponent<MeshRenderer>();
-                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-                if (unlit == null) unlit = Shader.Find("Unlit/Color");
-                if (unlit == null) unlit = Shader.Find("Universal Render Pipeline/Lit");
-                Material outMat = new Material(unlit);
-                outMat.color = Color.black;
+                Material outMat = new Material(outlineShader);
+                if (outMat.HasProperty("_OutlineColor")) outMat.SetColor("_OutlineColor", Color.black);
                 if (outMat.HasProperty("_BaseColor")) outMat.SetColor("_BaseColor", Color.black);
+                if (outMat.HasProperty("_Color")) outMat.SetColor("_Color", Color.black);
+                if (outMat.HasProperty("_OutlineWidth")) outMat.SetFloat("_OutlineWidth", 0.06f);
                 omr.sharedMaterial = outMat;
                 omr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 omr.receiveShadows = false;
@@ -117,10 +119,15 @@ public class PebblePickup : MonoBehaviour
             strength = Mathf.Sin((gleamTimer / gleamDuration) * Mathf.PI);
         }
 
-        Color baseGlow = baseColor * 0.14f;
-        Color flash = Color.Lerp(baseGlow, Color.white * 1.35f, strength);
+        Color pulsedColor = Color.Lerp(baseColor, Color.white, strength * 0.8f);
+        if (pebbleMat.HasProperty("_BaseColor"))
+            pebbleMat.SetColor("_BaseColor", pulsedColor);
+        if (pebbleMat.HasProperty("_Color"))
+            pebbleMat.SetColor("_Color", pulsedColor);
         if (pebbleMat.HasProperty("_EmissionColor"))
-            pebbleMat.SetColor("_EmissionColor", flash);
+            pebbleMat.SetColor("_EmissionColor", Color.white * (strength * 1.5f + 0.08f));
+
+        transform.localScale = baseLocalScale * (1f + strength * 0.10f);
     }
 
     public void Collect()

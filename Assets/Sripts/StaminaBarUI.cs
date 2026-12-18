@@ -9,6 +9,10 @@ using TMPro;
 /// </summary>
 public class StaminaBarUI : MonoBehaviour
 {
+    [Header("Audio")]
+    public AudioClip heavyBreathingClip;
+    [Range(0f, 1f)] public float heavyBreathingVolume = 0.55f;
+
     private PlayerController playerController;
     private PlayerHealth playerHealth;
 
@@ -16,12 +20,13 @@ public class StaminaBarUI : MonoBehaviour
     private CanvasGroup canvasGroup;
     private Image fillImage;
     private TextMeshProUGUI labelText;
+    private AudioSource breathingSource;
 
     private float holdVisibleTimer = 0f;
 
     private static Sprite whiteSprite;
-    private static readonly Color NormalFillColor = new Color(0.86f, 0.72f, 0.36f, 1f);
-    private static readonly Color ExhaustedFillColor = new Color(0.82f, 0.22f, 0.18f, 1f);
+    private static readonly Color NormalFillColor = new Color(0.20f, 0.56f, 0.29f, 1f);
+    private static readonly Color ExhaustedFillColor = new Color(0.76f, 0.16f, 0.14f, 1f);
 
     private static Sprite GetWhiteSprite()
     {
@@ -37,6 +42,26 @@ public class StaminaBarUI : MonoBehaviour
     {
         ResolveReferences();
         BuildUI();
+        SetupBreathingAudio();
+    }
+
+    private void SetupBreathingAudio()
+    {
+#if UNITY_EDITOR
+        if (heavyBreathingClip == null)
+        {
+            heavyBreathingClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(
+                "Assets/Audio/492781__hugobozz__heavy-breathing-recorded-with-rode-shotgun-microphone-post-processed-in-reaper.wav");
+        }
+#endif
+        if (breathingSource == null)
+        {
+            breathingSource = gameObject.AddComponent<AudioSource>();
+            breathingSource.playOnAwake = false;
+            breathingSource.loop = true;
+            breathingSource.spatialBlend = 0f;
+            breathingSource.volume = 0f;
+        }
     }
 
     private void ResolveReferences()
@@ -69,14 +94,14 @@ public class StaminaBarUI : MonoBehaviour
         rootRt.anchorMax = new Vector2(0f, 0.5f);
         rootRt.pivot = new Vector2(0f, 0.5f);
         rootRt.anchoredPosition = new Vector2(36f, -90f);
-        rootRt.sizeDelta = new Vector2(190f, 38f);
+        rootRt.sizeDelta = new Vector2(210f, 34f);
 
         canvasGroup = root.GetComponent<CanvasGroup>();
         canvasGroup.alpha = 0f;
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
 
-        // Napis STAMINA
+        // Napis STAMINA w stylu Demon's Souls
         GameObject lblObj = new GameObject("StaminaLabel", typeof(RectTransform));
         lblObj.transform.SetParent(root.transform, false);
         RectTransform lblRt = lblObj.GetComponent<RectTransform>();
@@ -87,13 +112,14 @@ public class StaminaBarUI : MonoBehaviour
 
         labelText = lblObj.AddComponent<TextMeshProUGUI>();
         labelText.text = "STAMINA";
-        labelText.fontSize = 13f;
+        labelText.fontSize = 12f;
         labelText.fontStyle = FontStyles.Bold;
-        labelText.color = new Color(0.78f, 0.68f, 0.46f, 0.95f);
+        labelText.characterSpacing = 2.5f;
+        labelText.color = new Color(0.88f, 0.83f, 0.70f, 0.95f);
         labelText.alignment = TextAlignmentOptions.BottomLeft;
         labelText.raycastTarget = false;
 
-        // Tlo paska w stylu katakumb
+        // Smukle tlo paska w stylu Demon's Souls (obsydian + postarzany braz)
         GameObject bgObj = new GameObject("StaminaBarBg", typeof(RectTransform), typeof(Image), typeof(Outline));
         bgObj.transform.SetParent(root.transform, false);
         RectTransform bgRt = bgObj.GetComponent<RectTransform>();
@@ -101,14 +127,14 @@ public class StaminaBarUI : MonoBehaviour
         bgRt.anchorMax = new Vector2(1f, 0f);
         bgRt.pivot = new Vector2(0.5f, 0f);
         bgRt.anchoredPosition = Vector2.zero;
-        bgRt.sizeDelta = new Vector2(0f, 14f);
+        bgRt.sizeDelta = new Vector2(0f, 12f);
 
         Image bgImg = bgObj.GetComponent<Image>();
-        bgImg.color = new Color(0.06f, 0.05f, 0.05f, 0.92f);
+        bgImg.color = new Color(0.04f, 0.035f, 0.03f, 0.95f);
         bgImg.raycastTarget = false;
 
         Outline outline = bgObj.GetComponent<Outline>();
-        outline.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.95f);
+        outline.effectColor = new Color(0.60f, 0.49f, 0.29f, 0.95f);
         outline.effectDistance = new Vector2(1.5f, -1.5f);
 
         // Wypelnienie paska
@@ -150,6 +176,7 @@ public class StaminaBarUI : MonoBehaviour
         if (!GameSettings.ExperimentalStaminaEnabled || (playerHealth != null && playerHealth.IsDead))
         {
             canvasGroup.alpha = 0f;
+            UpdateBreathingAudio(false);
             return;
         }
 
@@ -157,6 +184,7 @@ public class StaminaBarUI : MonoBehaviour
         fillImage.fillAmount = norm;
 
         bool exhausted = playerController.IsExhausted;
+        UpdateBreathingAudio(exhausted);
         if (exhausted)
         {
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.time * 10f);
@@ -173,7 +201,7 @@ public class StaminaBarUI : MonoBehaviour
             if (labelText != null)
             {
                 labelText.text = "STAMINA";
-                labelText.color = new Color(0.78f, 0.68f, 0.46f, 0.95f);
+                labelText.color = new Color(0.88f, 0.83f, 0.70f, 0.95f);
             }
         }
 
@@ -192,6 +220,29 @@ public class StaminaBarUI : MonoBehaviour
             else
             {
                 canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, 0f, 3.2f * Time.deltaTime);
+            }
+        }
+    }
+
+    private void UpdateBreathingAudio(bool exhausted)
+    {
+        if (breathingSource == null || heavyBreathingClip == null) return;
+
+        if (exhausted)
+        {
+            if (!breathingSource.isPlaying)
+            {
+                breathingSource.clip = heavyBreathingClip;
+                breathingSource.Play();
+            }
+            breathingSource.volume = Mathf.MoveTowards(breathingSource.volume, heavyBreathingVolume, 2.2f * Time.deltaTime);
+        }
+        else if (breathingSource.isPlaying)
+        {
+            breathingSource.volume = Mathf.MoveTowards(breathingSource.volume, 0f, 1.8f * Time.deltaTime);
+            if (breathingSource.volume <= 0.005f)
+            {
+                breathingSource.Stop();
             }
         }
     }

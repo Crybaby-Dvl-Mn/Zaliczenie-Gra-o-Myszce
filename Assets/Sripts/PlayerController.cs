@@ -155,6 +155,10 @@ public class PlayerController : MonoBehaviour
         {
             gameObject.AddComponent<StaminaBarUI>();
         }
+        if (GetComponent<WatcherEyesController>() == null && FindFirstObjectByType<WatcherEyesController>() == null)
+        {
+            gameObject.AddComponent<WatcherEyesController>();
+        }
     }
 
     void Update()

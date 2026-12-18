@@ -202,6 +202,8 @@ public static class MazePlaceholderBuilder
             zoneCol.size = new Vector3(RoomSize - 1.5f, WallHeight, RoomSize - 1.5f);
             zoneCol.center = new Vector3(0f, WallHeight * 0.5f, 0f);
             zoneObj.AddComponent<ForbiddenZone>();
+
+            SafeRoomDecorator.DecorateSafeRoom(root, RoomSize, WallThickness, SafeRoomDoorHeight);
         }
 
         string prefabPath = $"{PrefabsFolder}/{roomName}.prefab";
@@ -754,34 +756,105 @@ public static class MazePlaceholderBuilder
             }
         });
 
-        // Preset 2: Drewniane skrzynie i stolik na srodku
-        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_Crates.prefab", root =>
+        // Usun stare skrzynie, jesli istnieja, i zastap je presetami katakumb
+        string oldCratesPath = $"{presetsFolder}/FloorPreset_Crates.prefab";
+        if (File.Exists(oldCratesPath))
         {
-            Vector3[] cratePos =
+            AssetDatabase.DeleteAsset(oldCratesPath);
+        }
+
+        Material boneMat = GetOrCreateMaterial("Mat_CatacombsBone", new Color(0.74f, 0.70f, 0.60f));
+        Material darkTombMat = GetOrCreateMaterial("Mat_CatacombsTomb", new Color(0.20f, 0.19f, 0.21f));
+
+        // Preset 2: Kamienne sarkofagi z lekko odsunietymi wiekami
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_Sarcophagus.prefab", root =>
+        {
+            Vector3[] tombCenters = { new Vector3(-2.4f, 0f, 0.6f), new Vector3(2.4f, 0f, -0.6f) };
+            float[] tombRots = { 8f, -12f };
+            for (int i = 0; i < tombCenters.Length; i++)
             {
-                new Vector3(-1.4f, 0.7f, 0.9f),
-                new Vector3(-0.1f, 0.55f, 1.6f),
-                new Vector3(1.8f, 0.85f, -1.2f),
-                new Vector3(1.4f, 2.0f, -1.1f)
-            };
-            Vector3[] crateScale =
-            {
-                new Vector3(1.4f, 1.4f, 1.4f),
-                new Vector3(1.1f, 1.1f, 1.1f),
-                new Vector3(1.7f, 1.7f, 1.5f),
-                new Vector3(1.0f, 0.9f, 1.0f)
-            };
-            float[] crateRot = { 12f, -24f, 8f, 35f };
-            for (int i = 0; i < cratePos.Length; i++)
-            {
-                GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                c.name = $"Crate_{i + 1}";
-                c.transform.SetParent(root.transform, false);
-                c.transform.localPosition = cratePos[i];
-                c.transform.localScale = crateScale[i];
-                c.transform.localRotation = Quaternion.Euler(0f, crateRot[i], 0f);
-                if (woodMat != null) c.GetComponent<MeshRenderer>().sharedMaterial = woodMat;
+                GameObject tomb = new GameObject($"Sarcophagus_{i + 1}");
+                tomb.transform.SetParent(root.transform, false);
+                tomb.transform.localPosition = tombCenters[i];
+                tomb.transform.localRotation = Quaternion.Euler(0f, tombRots[i], 0f);
+
+                GameObject baseBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                baseBox.name = "Base";
+                baseBox.transform.SetParent(tomb.transform, false);
+                baseBox.transform.localPosition = new Vector3(0f, 0.48f, 0f);
+                baseBox.transform.localScale = new Vector3(1.55f, 0.96f, 3.1f);
+                if (darkTombMat != null) baseBox.GetComponent<MeshRenderer>().sharedMaterial = darkTombMat;
+
+                // Lekko przesuniete wieko sarkofagu
+                GameObject lid = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                lid.name = "Lid";
+                lid.transform.SetParent(tomb.transform, false);
+                lid.transform.localPosition = new Vector3(i == 0 ? 0.18f : -0.14f, 1.06f, 0.12f);
+                lid.transform.localRotation = Quaternion.Euler(0f, i == 0 ? 7f : -5f, 0f);
+                lid.transform.localScale = new Vector3(1.68f, 0.22f, 3.22f);
+                if (stoneMat != null) lid.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
             }
+        });
+
+        // Preset 5: Gliniaste urny grobowe i stosy kosci
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_BonePilesAndUrns.prefab", root =>
+        {
+            Vector3[] urnPos =
+            {
+                new Vector3(-2.1f, 0.42f, -1.8f),
+                new Vector3(-1.4f, 0.34f, -2.3f),
+                new Vector3(2.2f, 0.46f, 1.9f),
+                new Vector3(2.8f, 0.30f, 1.2f)
+            };
+            float[] urnScales = { 0.72f, 0.56f, 0.78f, 0.50f };
+            for (int i = 0; i < urnPos.Length; i++)
+            {
+                GameObject urn = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                urn.name = $"BurialUrn_{i + 1}";
+                urn.transform.SetParent(root.transform, false);
+                urn.transform.localPosition = urnPos[i];
+                urn.transform.localScale = new Vector3(urnScales[i], urnScales[i] * 0.65f, urnScales[i]);
+                if (darkTombMat != null) urn.GetComponent<MeshRenderer>().sharedMaterial = darkTombMat;
+            }
+
+            // Stosy kosci i czaszek w okolicy srodka
+            Vector3[] boneClusters = { new Vector3(0.4f, 0.12f, 0.5f), new Vector3(-1.8f, 0.12f, 1.9f) };
+            for (int c = 0; c < boneClusters.Length; c++)
+            {
+                for (int b = 0; b < 5; b++)
+                {
+                    GameObject bone = GameObject.CreatePrimitive(b == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube);
+                    bone.name = $"Bone_{c}_{b}";
+                    bone.transform.SetParent(root.transform, false);
+                    float ox = Mathf.Cos(b * 1.3f + c) * 0.42f;
+                    float oz = Mathf.Sin(b * 1.7f + c) * 0.42f;
+                    bone.transform.localPosition = boneClusters[c] + new Vector3(ox, b == 0 ? 0.10f : 0.02f, oz);
+                    bone.transform.localRotation = Quaternion.Euler(10f * b, 37f * b, 15f * c);
+                    bone.transform.localScale = b == 0 ? new Vector3(0.28f, 0.26f, 0.30f) : new Vector3(0.12f, 0.10f, 0.58f);
+                    if (boneMat != null) bone.GetComponent<MeshRenderer>().sharedMaterial = boneMat;
+                    Object.DestroyImmediate(bone.GetComponent<Collider>());
+                }
+            }
+        });
+
+        // Preset 6: Zawalony murek krypty / oltarz z niszami (oslona przed kotem)
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_CollapsedCryptWall.prefab", root =>
+        {
+            GameObject wallBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wallBase.name = "CryptDividerWall";
+            wallBase.transform.SetParent(root.transform, false);
+            wallBase.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+            wallBase.transform.localRotation = Quaternion.Euler(0f, 22f, 0f);
+            wallBase.transform.localScale = new Vector3(4.2f, 2.3f, 0.85f);
+            if (stoneMat != null) wallBase.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+
+            GameObject topSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            topSlab.name = "CryptAltarSlab";
+            topSlab.transform.SetParent(root.transform, false);
+            topSlab.transform.localPosition = new Vector3(0.15f, 2.38f, 0.06f);
+            topSlab.transform.localRotation = Quaternion.Euler(0f, 22f, -3f);
+            topSlab.transform.localScale = new Vector3(3.6f, 0.24f, 1.05f);
+            if (darkTombMat != null) topSlab.GetComponent<MeshRenderer>().sharedMaterial = darkTombMat;
         });
 
         // Preset 3: Niski gruz / zwalone kamienie (mozna sie skradac lub wspinac)
@@ -813,6 +886,120 @@ public static class MazePlaceholderBuilder
                 if (stoneMat != null) r.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
             }
         });
+
+        // Preset 4: Plytka woda / kaluze splywajace z jednej strony do kratki sciekowej (Drain) na srodku
+        Material waterMat = GetOrCreateWaterMaterial("Mat_WaterPuddle");
+        Material ironGrateMat = GetOrCreateMaterial("Mat_DrainIron", new Color(0.11f, 0.11f, 0.13f));
+        CreateFloorPresetPrefab($"{presetsFolder}/FloorPreset_WaterDrain.prefab", root =>
+        {
+            // Kratka sciekowa na srodku (0, 0)
+            GameObject drainPit = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            drainPit.name = "DrainPit";
+            drainPit.transform.SetParent(root.transform, false);
+            drainPit.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+            drainPit.transform.localScale = new Vector3(1.5f, 0.02f, 1.5f);
+            if (ironGrateMat != null) drainPit.GetComponent<MeshRenderer>().sharedMaterial = ironGrateMat;
+            Object.DestroyImmediate(drainPit.GetComponent<Collider>());
+
+            // Kamienna obramowka kratki
+            float[] frameOffsets = { -0.82f, 0.82f };
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject rimX = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                rimX.name = $"DrainRim_Z_{i}";
+                rimX.transform.SetParent(root.transform, false);
+                rimX.transform.localPosition = new Vector3(0f, 0.04f, frameOffsets[i]);
+                rimX.transform.localScale = new Vector3(1.8f, 0.08f, 0.18f);
+                if (stoneMat != null) rimX.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+                Object.DestroyImmediate(rimX.GetComponent<Collider>());
+
+                GameObject rimZ = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                rimZ.name = $"DrainRim_X_{i}";
+                rimZ.transform.SetParent(root.transform, false);
+                rimZ.transform.localPosition = new Vector3(frameOffsets[i], 0.04f, 0f);
+                rimZ.transform.localScale = new Vector3(0.18f, 0.08f, 1.8f);
+                if (stoneMat != null) rimZ.GetComponent<MeshRenderer>().sharedMaterial = stoneMat;
+                Object.DestroyImmediate(rimZ.GetComponent<Collider>());
+            }
+
+            // Zelazne prety kratki
+            for (int b = -2; b <= 2; b++)
+            {
+                GameObject bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bar.name = $"DrainBar_{b + 2}";
+                bar.transform.SetParent(root.transform, false);
+                bar.transform.localPosition = new Vector3(b * 0.28f, 0.045f, 0f);
+                bar.transform.localScale = new Vector3(0.08f, 0.05f, 1.48f);
+                if (ironGrateMat != null) bar.GetComponent<MeshRenderer>().sharedMaterial = ironGrateMat;
+                Object.DestroyImmediate(bar.GetComponent<Collider>());
+            }
+
+            // Plytki strumien / kaluza plynaca od jednej strony (-6.8m) do kratki sciekowej (0m)
+            Vector3[] puddlePos =
+            {
+                new Vector3(0f, 0.018f, -3.4f),
+                new Vector3(-0.35f, 0.020f, -5.2f),
+                new Vector3(0.42f, 0.019f, -1.6f),
+                new Vector3(-0.25f, 0.017f, 0.2f),
+                new Vector3(0.85f, 0.016f, -2.6f)
+            };
+            Vector3[] puddleScale =
+            {
+                new Vector3(1.9f, 0.012f, 6.8f),
+                new Vector3(2.8f, 0.012f, 2.4f),
+                new Vector3(2.3f, 0.012f, 2.1f),
+                new Vector3(2.2f, 0.012f, 2.0f),
+                new Vector3(1.6f, 0.012f, 1.8f)
+            };
+            for (int p = 0; p < puddlePos.Length; p++)
+            {
+                GameObject puddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                puddle.name = $"WaterPuddle_{p + 1}";
+                puddle.transform.SetParent(root.transform, false);
+                puddle.transform.localPosition = puddlePos[p];
+                puddle.transform.localScale = puddleScale[p];
+                if (waterMat != null) puddle.GetComponent<MeshRenderer>().sharedMaterial = waterMat;
+                Object.DestroyImmediate(puddle.GetComponent<Collider>());
+            }
+
+            if (root.GetComponent<WaterDrainPourEffect>() == null)
+                root.AddComponent<WaterDrainPourEffect>();
+        });
+    }
+
+    private static Material GetOrCreateWaterMaterial(string materialName)
+    {
+        string path = $"{MaterialsFolder}/{materialName}.mat";
+        Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        Color waterColor = new Color(0.08f, 0.20f, 0.22f, 0.78f);
+
+        if (existing != null)
+        {
+            existing.color = waterColor;
+            if (existing.HasProperty("_BaseColor")) existing.SetColor("_BaseColor", waterColor);
+            if (existing.HasProperty("_Smoothness")) existing.SetFloat("_Smoothness", 0.92f);
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+
+        Material mat = new Material(shader);
+        mat.color = waterColor;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", waterColor);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.92f);
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.1f);
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = 3000;
+
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
     }
 
     private static void CreateFloorPresetPrefab(string prefabPath, System.Action<GameObject> buildContents)

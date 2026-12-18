@@ -9,12 +9,14 @@ public static class GameSettings
     private const string KeyMouseSensitivity = "MR_MouseSensitivity";
     private const string KeyExpPebbles = "MR_ExpPebbles";
     private const string KeyExpStamina = "MR_ExpStamina";
+    private const string KeyExpWatcherEyes = "MR_ExpWatcherEyes";
 
     private static bool loaded = false;
     private static float masterVolume = 1.0f;
     private static float mouseSensitivity = 3.0f;
     private static bool experimentalPebbles = true;
     private static bool experimentalStamina = true;
+    private static bool experimentalWatcherEyes = true;
 
     public static float MasterVolume
     {
@@ -62,6 +64,17 @@ public static class GameSettings
         }
     }
 
+    public static bool ExperimentalWatcherEyesEnabled
+    {
+        get { EnsureLoaded(); return experimentalWatcherEyes; }
+        set
+        {
+            experimentalWatcherEyes = value;
+            PlayerPrefs.SetInt(KeyExpWatcherEyes, experimentalWatcherEyes ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     public static void EnsureLoaded()
     {
         if (loaded) return;
@@ -70,6 +83,7 @@ public static class GameSettings
         mouseSensitivity = PlayerPrefs.GetFloat(KeyMouseSensitivity, 3.0f);
         experimentalPebbles = PlayerPrefs.GetInt(KeyExpPebbles, 1) == 1;
         experimentalStamina = PlayerPrefs.GetInt(KeyExpStamina, 1) == 1;
+        experimentalWatcherEyes = PlayerPrefs.GetInt(KeyExpWatcherEyes, 1) == 1;
         AudioListener.volume = masterVolume;
     }
 

@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: BigRoom_2Doors_Corner
   tag: 0
   gridSize: {x: 2, y: 2}
+  customOccupiedCells: []
   prefab: {fileID: 3103081994002471865, guid: 680f216f644d99b46b429a23e41eb198, type: 3}
   ports:
   - direction: 0

@@ -55,9 +55,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3784c20d4fdadb244ac4b60b46a7be1e, type: 2}
   - {fileID: 11400000, guid: 0ed9b3e6918e1654fae5fbc70e18d774, type: 2}
   - {fileID: 11400000, guid: 4575397c9f844344a809b0002df64172, type: 2}
+  - {fileID: 11400000, guid: 51cb44738fe698d44ab212e2a553fa05, type: 2}
+  - {fileID: 11400000, guid: bea881f24e023f545967a4bb29e40628, type: 2}
   wallClosurePrefab: {fileID: 3494731889750746130, guid: ba0b0827ef18c7d41867504744d574fb, type: 3}
   cheeseKeyPrefab: {fileID: 4616860219919736282, guid: 65f9e2a82f1d62346996c041ee8a5582, type: 3}
   wallNotePrefab: {fileID: 0}
   wallTorchPrefab: {fileID: 1197200290111325256, guid: 4f016fd85558f0947a4d058d998ee7bd, type: 3}
   campfirePrefab: {fileID: 4544316344269805911, guid: 4d2976c414628ca4c999e3e163e63105, type: 3}
   roomTorchSpawnChance: 0.5
+  floorPresetPrefabs: []
+  floorPresetSpawnChance: 1

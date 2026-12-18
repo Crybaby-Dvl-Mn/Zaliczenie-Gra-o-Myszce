@@ -910,7 +910,13 @@ MonoBehaviour:
   flameColor: {r: 1, g: 0.62, b: 0.22, a: 1}
   flickerSpeed: 6.5
   flickerAmount: 0.22
+  enableParticleFlame: 1
   enableSmoke: 1
+  fireAudioClip: {fileID: 0}
+  campfireAudioVolume: 0.55
+  torchAudioVolume: 0.16
+  campfireAudioMaxDistance: 19
+  torchAudioMaxDistance: 10
 --- !u!1 &5020221551661149704
 GameObject:
   m_ObjectHideFlags: 0

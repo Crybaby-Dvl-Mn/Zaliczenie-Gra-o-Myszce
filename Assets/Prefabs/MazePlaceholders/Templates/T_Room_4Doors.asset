@@ -15,6 +15,7 @@ MonoBehaviour:
   roomName: Room_4Doors
   tag: 0
   gridSize: {x: 1, y: 1}
+  customOccupiedCells: []
   prefab: {fileID: 576018345411718821, guid: 199ac6d96e14f234fa2693dd8a86f9bf, type: 3}
   ports:
   - direction: 0

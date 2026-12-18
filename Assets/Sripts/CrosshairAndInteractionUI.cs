@@ -44,6 +44,13 @@ public class CrosshairAndInteractionUI : MonoBehaviour
     private PebblePickup currentTargetPebble;
     private Vector2 currentTpsScreenLocalPos;
 
+    private readonly RaycastHit[] sphereCastBuffer = new RaycastHit[32];
+    private CheeseKey[] cachedCheeses;
+    private WallNote[] cachedNotes;
+    private MazeEndDoor[] cachedDoors;
+    private PebblePickup[] cachedPebbles;
+    private float interactableCacheTimer = 0f;
+
     private void Start()
     {
         EnsureReferences();
@@ -106,13 +113,13 @@ public class CrosshairAndInteractionUI : MonoBehaviour
             {
                 currentTargetCheese.Collect();
                 currentTargetCheese = null;
-                if (promptText != null) promptText.gameObject.SetActive(false);
+                if (promptRect != null) promptRect.gameObject.SetActive(false);
             }
             else if (currentTargetNote != null)
             {
                 currentTargetNote.Collect();
                 currentTargetNote = null;
-                if (promptText != null) promptText.gameObject.SetActive(false);
+                if (promptRect != null) promptRect.gameObject.SetActive(false);
             }
             else if (currentTargetDoor != null)
             {
@@ -122,7 +129,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
             {
                 currentTargetPebble.Collect();
                 currentTargetPebble = null;
-                if (promptText != null) promptText.gameObject.SetActive(false);
+                if (promptRect != null) promptRect.gameObject.SetActive(false);
             }
         }
     }
@@ -131,15 +138,15 @@ public class CrosshairAndInteractionUI : MonoBehaviour
     {
         Vector3 targetPoint = aimRay.origin + aimRay.direction * tpsAimProjectionDistance;
 
-        RaycastHit[] hits = Physics.SphereCastAll(aimRay, 0.25f, tpsAimProjectionDistance, ~0, QueryTriggerInteraction.Ignore);
+        int hitCount = Physics.SphereCastNonAlloc(aimRay, 0.25f, sphereCastBuffer, tpsAimProjectionDistance, ~0, QueryTriggerInteraction.Ignore);
         float closestDist = float.MaxValue;
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            if (IsPlayerCollider(hits[i].collider)) continue;
-            if (hits[i].distance < closestDist)
+            if (IsPlayerCollider(sphereCastBuffer[i].collider)) continue;
+            if (sphereCastBuffer[i].distance < closestDist)
             {
-                closestDist = hits[i].distance;
-                targetPoint = hits[i].point;
+                closestDist = sphereCastBuffer[i].distance;
+                targetPoint = sphereCastBuffer[i].point;
             }
         }
 
@@ -168,7 +175,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         currentTargetPebble = null;
 
         float maxRayDist = isFPS ? 10f : 6f;
-        RaycastHit[] hits = Physics.SphereCastAll(aimRay, aimSphereRadius, maxRayDist, ~0, QueryTriggerInteraction.Collide);
+        int hitCount = Physics.SphereCastNonAlloc(aimRay, aimSphereRadius, sphereCastBuffer, maxRayDist, ~0, QueryTriggerInteraction.Collide);
 
         float closestDist = float.MaxValue;
         CheeseKey foundCheese = null;
@@ -176,49 +183,50 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         MazeEndDoor foundDoor = null;
         PebblePickup foundPebble = null;
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            if (IsPlayerCollider(hits[i].collider)) continue;
+            RaycastHit hit = sphereCastBuffer[i];
+            if (IsPlayerCollider(hit.collider)) continue;
 
-            CheeseKey cheese = hits[i].collider.GetComponent<CheeseKey>();
-            if (cheese == null) cheese = hits[i].collider.GetComponentInParent<CheeseKey>();
+            CheeseKey cheese = hit.collider.GetComponent<CheeseKey>();
+            if (cheese == null) cheese = hit.collider.GetComponentInParent<CheeseKey>();
 
             if (cheese != null && !cheese.IsCollected)
             {
                 float distFromPlayer = Vector3.Distance(player.position, cheese.transform.position);
-                if (distFromPlayer <= cheese.interactRange && hits[i].distance < closestDist)
+                if (distFromPlayer <= cheese.interactRange && hit.distance < closestDist)
                 {
-                    closestDist = hits[i].distance;
+                    closestDist = hit.distance;
                     foundCheese = cheese;
                     foundNote = null;
                     foundDoor = null;
                 }
             }
 
-            WallNote note = hits[i].collider.GetComponent<WallNote>();
-            if (note == null) note = hits[i].collider.GetComponentInParent<WallNote>();
+            WallNote note = hit.collider.GetComponent<WallNote>();
+            if (note == null) note = hit.collider.GetComponentInParent<WallNote>();
 
             if (note != null && !note.IsCollected)
             {
                 float distFromPlayer = Vector3.Distance(player.position, note.transform.position);
-                if (distFromPlayer <= note.interactRange && hits[i].distance < closestDist)
+                if (distFromPlayer <= note.interactRange && hit.distance < closestDist)
                 {
-                    closestDist = hits[i].distance;
+                    closestDist = hit.distance;
                     foundNote = note;
                     foundCheese = null;
                     foundDoor = null;
                 }
             }
 
-            MazeEndDoor door = hits[i].collider.GetComponent<MazeEndDoor>();
-            if (door == null) door = hits[i].collider.GetComponentInParent<MazeEndDoor>();
+            MazeEndDoor door = hit.collider.GetComponent<MazeEndDoor>();
+            if (door == null) door = hit.collider.GetComponentInParent<MazeEndDoor>();
 
             if (door != null && !door.IsUnlocked)
             {
                 float distFromPlayer = Vector3.Distance(player.position, door.transform.position);
-                if (distFromPlayer <= door.interactRange && hits[i].distance < closestDist)
+                if (distFromPlayer <= door.interactRange && hit.distance < closestDist)
                 {
-                    closestDist = hits[i].distance;
+                    closestDist = hit.distance;
                     foundDoor = door;
                     foundCheese = null;
                     foundNote = null;
@@ -226,15 +234,15 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                 }
             }
 
-            PebblePickup pebble = hits[i].collider.GetComponent<PebblePickup>();
-            if (pebble == null) pebble = hits[i].collider.GetComponentInParent<PebblePickup>();
+            PebblePickup pebble = hit.collider.GetComponent<PebblePickup>();
+            if (pebble == null) pebble = hit.collider.GetComponentInParent<PebblePickup>();
 
             if (pebble != null && !pebble.IsCollected)
             {
                 float distFromPlayer = Vector3.Distance(player.position, pebble.transform.position);
-                if (distFromPlayer <= pebble.interactRange && hits[i].distance < closestDist)
+                if (distFromPlayer <= pebble.interactRange && hit.distance < closestDist)
                 {
-                    closestDist = hits[i].distance;
+                    closestDist = hit.distance;
                     foundPebble = pebble;
                     foundCheese = null;
                     foundNote = null;
@@ -243,17 +251,26 @@ public class CrosshairAndInteractionUI : MonoBehaviour
             }
         }
 
-        // Dodatkowe wsparcie: jesli jestes bardzo blisko i patrzysz w strone obiektu (w tym samym kierunku co celownik)
+        // Dodatkowe wsparcie: jesli jestes bardzo blisko i patrzysz w strone obiektu (z cache'em odswiezanym co 1.5s)
+        interactableCacheTimer -= Time.deltaTime;
         if (foundCheese == null && foundNote == null && foundDoor == null && foundPebble == null)
         {
+            if (interactableCacheTimer <= 0f || cachedCheeses == null)
+            {
+                interactableCacheTimer = 1.5f;
+                cachedCheeses = FindObjectsByType<CheeseKey>(FindObjectsSortMode.None);
+                cachedNotes = FindObjectsByType<WallNote>(FindObjectsSortMode.None);
+                cachedDoors = FindObjectsByType<MazeEndDoor>(FindObjectsSortMode.None);
+                cachedPebbles = FindObjectsByType<PebblePickup>(FindObjectsSortMode.None);
+            }
+
             Vector3 aimDirFlat = isFPS ? mainCam.transform.forward : player.forward;
             aimDirFlat.y = 0f;
             if (aimDirFlat.sqrMagnitude > 0.001f) aimDirFlat.Normalize();
 
             float bestProximityDist = float.MaxValue;
 
-            CheeseKey[] allCheeses = FindObjectsByType<CheeseKey>(FindObjectsSortMode.None);
-            foreach (var c in allCheeses)
+            foreach (var c in cachedCheeses)
             {
                 if (c == null || c.IsCollected) continue;
                 Vector3 toCheese = c.transform.position - player.position;
@@ -270,8 +287,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                 }
             }
 
-            WallNote[] allNotes = FindObjectsByType<WallNote>(FindObjectsSortMode.None);
-            foreach (var n in allNotes)
+            foreach (var n in cachedNotes)
             {
                 if (n == null || n.IsCollected) continue;
                 Vector3 toNote = n.transform.position - player.position;
@@ -288,8 +304,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                 }
             }
 
-            MazeEndDoor[] allDoors = FindObjectsByType<MazeEndDoor>(FindObjectsSortMode.None);
-            foreach (var d in allDoors)
+            foreach (var d in cachedDoors)
             {
                 if (d == null || d.IsUnlocked) continue;
                 Vector3 toDoor = d.transform.position - player.position;
@@ -307,8 +322,7 @@ public class CrosshairAndInteractionUI : MonoBehaviour
                 }
             }
 
-            PebblePickup[] allPebbles = FindObjectsByType<PebblePickup>(FindObjectsSortMode.None);
-            foreach (var p in allPebbles)
+            foreach (var p in cachedPebbles)
             {
                 if (p == null || p.IsCollected) continue;
                 Vector3 toPebble = p.transform.position - player.position;
@@ -351,14 +365,14 @@ public class CrosshairAndInteractionUI : MonoBehaviour
 
         if (promptRect != null && promptText != null)
         {
-            promptText.gameObject.SetActive(hasTarget);
+            promptRect.gameObject.SetActive(hasTarget);
             if (hasTarget)
             {
-                promptText.text = currentTargetCheese != null
+                string rawPrompt = currentTargetCheese != null
                     ? currentTargetCheese.interactPrompt
                     : (currentTargetNote != null ? currentTargetNote.interactPrompt
                     : (currentTargetDoor != null ? currentTargetDoor.interactPrompt : currentTargetPebble.interactPrompt));
-                promptRect.anchoredPosition = activeCrosshairLocalPos + new Vector2(0f, -34f);
+                promptText.text = $"<color=#C79C3E>[E]</color>  :  {rawPrompt.Replace("Press E to ", "")}";
             }
         }
     }
@@ -414,26 +428,49 @@ public class CrosshairAndInteractionUI : MonoBehaviour
         tpsCrosshairImg.color = normalColor;
         tpsCrosshairImg.raycastTarget = false;
 
-        // 3. Podpowiedz "Kliknij E aby podniesc"
-        GameObject promptObj = new GameObject("InteractPrompt", typeof(RectTransform));
+        // 3. Pasek interakcji w stylu Demon's Souls (na dole nad paskiem zdrowia)
+        GameObject promptObj = new GameObject("InteractPromptBar", typeof(RectTransform), typeof(Image), typeof(Outline));
         promptObj.transform.SetParent(canvas.transform, false);
         promptRect = promptObj.GetComponent<RectTransform>();
-        promptRect.anchorMin = new Vector2(0.5f, 0.5f);
-        promptRect.anchorMax = new Vector2(0.5f, 0.5f);
-        promptRect.sizeDelta = new Vector2(320f, 36f);
-        promptRect.anchoredPosition = new Vector2(0f, -34f);
+        promptRect.anchorMin = new Vector2(0.5f, 0f);
+        promptRect.anchorMax = new Vector2(0.5f, 0f);
+        promptRect.pivot = new Vector2(0.5f, 0f);
+        promptRect.sizeDelta = new Vector2(540f, 44f);
+        promptRect.anchoredPosition = new Vector2(0f, 88f);
 
-        promptText = promptObj.AddComponent<TextMeshProUGUI>();
-        promptText.text = "Kliknij E aby podniesc";
-        promptText.fontSize = 18f;
-        promptText.fontStyle = FontStyles.Bold;
-        promptText.color = new Color(0.92f, 0.85f, 0.68f, 1f);
+        Image pBg = promptObj.GetComponent<Image>();
+        pBg.color = new Color(0.03f, 0.028f, 0.025f, 0.90f);
+        pBg.raycastTarget = false;
+
+        Outline pOut = promptObj.GetComponent<Outline>();
+        pOut.effectColor = new Color(0.45f, 0.38f, 0.30f, 0.90f);
+        pOut.effectDistance = new Vector2(1.5f, -1.5f);
+
+        GameObject pInner = new GameObject("InnerTrim", typeof(RectTransform), typeof(Image), typeof(Outline));
+        pInner.transform.SetParent(promptObj.transform, false);
+        RectTransform pInRt = pInner.GetComponent<RectTransform>();
+        pInRt.anchorMin = Vector2.zero; pInRt.anchorMax = Vector2.one;
+        pInRt.offsetMin = new Vector2(4f, 4f); pInRt.offsetMax = new Vector2(-4f, -4f);
+        Image pInImg = pInner.GetComponent<Image>();
+        pInImg.color = Color.clear;
+        pInImg.raycastTarget = false;
+        Outline pInOut = pInner.GetComponent<Outline>();
+        pInOut.effectColor = new Color(0.45f, 0.38f, 0.30f, 0.40f);
+        pInOut.effectDistance = new Vector2(1f, -1f);
+
+        GameObject pTxtObj = new GameObject("PromptLabel", typeof(RectTransform));
+        pTxtObj.transform.SetParent(promptObj.transform, false);
+        RectTransform pTxtRt = pTxtObj.GetComponent<RectTransform>();
+        pTxtRt.anchorMin = Vector2.zero; pTxtRt.anchorMax = Vector2.one;
+        pTxtRt.offsetMin = new Vector2(16f, 0f); pTxtRt.offsetMax = new Vector2(-16f, 0f);
+
+        promptText = pTxtObj.AddComponent<TextMeshProUGUI>();
+        promptText.text = "[E] : Pick up";
+        promptText.fontSize = 20f;
+        promptText.characterSpacing = 1.5f;
+        promptText.color = new Color(0.90f, 0.87f, 0.78f, 1f);
         promptText.alignment = TextAlignmentOptions.Center;
         promptText.raycastTarget = false;
-
-        Outline promptOut = promptObj.AddComponent<Outline>();
-        promptOut.effectColor = new Color(0f, 0f, 0f, 0.92f);
-        promptOut.effectDistance = new Vector2(1.5f, -1.5f);
 
         promptObj.SetActive(false);
     }

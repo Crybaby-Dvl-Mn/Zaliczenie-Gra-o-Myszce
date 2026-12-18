@@ -291,14 +291,26 @@ public class UIButtonAudio : MonoBehaviour
         if (clickClip == null)
             clickClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/impactBell_heavy_000.ogg");
         if (bookOpenClip == null)
-            bookOpenClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookOpen.ogg");
+        {
+            bookOpenClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookOpen_trimmed.wav");
+            if (bookOpenClip == null)
+                bookOpenClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookOpen.ogg");
+        }
         if (bookCloseClip == null)
-            bookCloseClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookClose.ogg");
+        {
+            bookCloseClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookClose_trimmed.wav");
+            if (bookCloseClip == null)
+                bookCloseClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookClose.ogg");
+        }
         if (bookFlipClips == null || bookFlipClips.Length == 0)
         {
             bookFlipClips = new AudioClip[3];
             for (int i = 0; i < 3; i++)
-                bookFlipClips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/bookFlip{i + 1}.ogg");
+            {
+                bookFlipClips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/bookFlip{i + 1}_trimmed.wav");
+                if (bookFlipClips[i] == null)
+                    bookFlipClips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/bookFlip{i + 1}.ogg");
+            }
         }
         if (beltOpenClip == null)
             beltOpenClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/beltHandle1.ogg");
@@ -311,7 +323,11 @@ public class UIButtonAudio : MonoBehaviour
                 drawKnifeClips[i] = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/drawKnife{i + 1}.ogg");
         }
         if (cheesePickupClip == null)
-            cheesePickupClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookPlace1.ogg");
+        {
+            cheesePickupClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookPlace1_trimmed.wav");
+            if (cheesePickupClip == null)
+                cheesePickupClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bookPlace1.ogg");
+        }
         if (doorInsertClips == null || doorInsertClips.Length == 0)
         {
             doorInsertClips = new AudioClip[5];

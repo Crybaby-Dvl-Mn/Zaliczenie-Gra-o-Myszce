@@ -18,10 +18,10 @@ public class MinecraftInventoryUI : MonoBehaviour
     public float slotSize = 92f;
     public float slotSpacing = 8f;
 
-    [Header("Kolory tla slotow (Katakumby)")]
-    public Color emptySlotColor = new Color(0.18f, 0.16f, 0.15f, 1f);
-    public Color keyRoom1SlotColor = new Color(0.22f, 0.52f, 0.24f, 1f);
-    public Color keyRoom2SlotColor = new Color(0.70f, 0.56f, 0.16f, 1f);
+    [Header("Kolory tla slotow (Demon's Souls)")]
+    public Color emptySlotColor = new Color(0.08f, 0.075f, 0.07f, 0.94f);
+    public Color keyRoom1SlotColor = new Color(0.16f, 0.36f, 0.18f, 0.96f);
+    public Color keyRoom2SlotColor = new Color(0.50f, 0.38f, 0.12f, 0.96f);
 
     private enum SlotItemKind
     {
@@ -639,11 +639,24 @@ public class MinecraftInventoryUI : MonoBehaviour
         inventoryPanelRect.localScale = Vector3.zero;
 
         Image panelBg = inventoryPanel.GetComponent<Image>();
-        panelBg.color = new Color(0.11f, 0.10f, 0.095f, 0.96f);
+        panelBg.color = new Color(0.035f, 0.032f, 0.028f, 0.94f);
 
         Outline panelOut = inventoryPanel.GetComponent<Outline>();
-        panelOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
-        panelOut.effectDistance = new Vector2(3f, -3f);
+        panelOut.effectColor = new Color(0.45f, 0.38f, 0.30f, 0.95f);
+        panelOut.effectDistance = new Vector2(1.5f, -1.5f);
+
+        // Wewnetrzna cienka ramka w stylu Demon's Souls Equipment
+        GameObject invInner = new GameObject("InnerTrim", typeof(RectTransform), typeof(Image), typeof(Outline));
+        invInner.transform.SetParent(inventoryPanel.transform, false);
+        RectTransform invInRt = invInner.GetComponent<RectTransform>();
+        invInRt.anchorMin = Vector2.zero; invInRt.anchorMax = Vector2.one;
+        invInRt.offsetMin = new Vector2(6f, 6f); invInRt.offsetMax = new Vector2(-6f, -6f);
+        Image invInImg = invInner.GetComponent<Image>();
+        invInImg.color = Color.clear;
+        invInImg.raycastTarget = false;
+        Outline invInOut = invInner.GetComponent<Outline>();
+        invInOut.effectColor = new Color(0.45f, 0.38f, 0.30f, 0.40f);
+        invInOut.effectDistance = new Vector2(1f, -1f);
 
         // Pasek zakladek u gory okna: [ Inventory ] [ Notebook (0) ]
         BuildTabBar(inventoryPanel.transform, panelW);
@@ -678,8 +691,8 @@ public class MinecraftInventoryUI : MonoBehaviour
             bg.color = emptySlotColor;
 
             Outline slotOut = slotObj.GetComponent<Outline>();
-            slotOut.effectColor = new Color(0.22f, 0.22f, 0.22f, 1f);
-            slotOut.effectDistance = new Vector2(2f, -2f);
+            slotOut.effectColor = new Color(0.32f, 0.28f, 0.24f, 0.95f);
+            slotOut.effectDistance = new Vector2(1.2f, -1.2f);
 
             GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
             iconObj.transform.SetParent(slotObj.transform, false);
@@ -747,12 +760,12 @@ public class MinecraftInventoryUI : MonoBehaviour
         tooltipRect.sizeDelta = new Vector2(250f, 56f);
 
         Image ttBg = ttObj.GetComponent<Image>();
-        ttBg.color = new Color(0.08f, 0.04f, 0.12f, 0.94f);
+        ttBg.color = new Color(0.035f, 0.032f, 0.028f, 0.96f);
         ttBg.raycastTarget = false;
 
         Outline ttOut = ttObj.GetComponent<Outline>();
-        ttOut.effectColor = new Color(0.35f, 0.15f, 0.65f, 1f);
-        ttOut.effectDistance = new Vector2(2f, -2f);
+        ttOut.effectColor = new Color(0.56f, 0.46f, 0.28f, 0.95f);
+        ttOut.effectDistance = new Vector2(1.5f, -1.5f);
 
         GameObject ttTextObj = new GameObject("Text", typeof(RectTransform));
         ttTextObj.transform.SetParent(ttObj.transform, false);
@@ -1366,11 +1379,11 @@ public class MinecraftInventoryUI : MonoBehaviour
         iconButtonRect.sizeDelta = new Vector2(48f, 48f);
 
         Image btnBg = btnObj.GetComponent<Image>();
-        btnBg.color = new Color(0.10f, 0.09f, 0.085f, 0.94f);
+        btnBg.color = new Color(0.04f, 0.035f, 0.03f, 0.95f);
 
         Outline btnOut = btnObj.GetComponent<Outline>();
-        btnOut.effectColor = new Color(0.45f, 0.34f, 0.18f, 1f);
-        btnOut.effectDistance = new Vector2(2f, -2f);
+        btnOut.effectColor = new Color(0.58f, 0.48f, 0.28f, 0.95f);
+        btnOut.effectDistance = new Vector2(1.5f, -1.5f);
 
         Button btn = btnObj.GetComponent<Button>();
         btn.onClick.AddListener(() => SetInventoryOpen(!isOpen));

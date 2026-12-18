@@ -525,12 +525,12 @@ public class MazeMinimap : MonoBehaviour
         panelRect.sizeDelta = new Vector2(miniSize, miniSize);
 
         panelBg = panelObj.GetComponent<Image>();
-        panelBg.color = new Color(0.06f, 0.055f, 0.05f, 0.68f);
+        panelBg.color = new Color(0.04f, 0.038f, 0.035f, 0.80f);
         panelBg.raycastTarget = false;
 
         Outline panelOutline = panelObj.GetComponent<Outline>();
-        panelOutline.effectColor = new Color(0.45f, 0.34f, 0.18f, 0.90f);
-        panelOutline.effectDistance = new Vector2(2f, -2f);
+        panelOutline.effectColor = new Color(0.60f, 0.49f, 0.29f, 0.92f);
+        panelOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
         // 2. Viewport z maska RectMask2D
         GameObject viewportObj = new GameObject("MapViewport", typeof(RectTransform), typeof(RectMask2D));
@@ -582,8 +582,12 @@ public class MazeMinimap : MonoBehaviour
         rt.anchoredPosition = Vector2.zero;
 
         Image bg = legendPanel.GetComponent<Image>();
-        bg.color = new Color(0.05f, 0.045f, 0.04f, 0.90f);
+        bg.color = new Color(0.04f, 0.035f, 0.03f, 0.94f);
         bg.raycastTarget = false;
+
+        Outline legOut = legendPanel.AddComponent<Outline>();
+        legOut.effectColor = new Color(0.56f, 0.45f, 0.26f, 0.85f);
+        legOut.effectDistance = new Vector2(1.5f, -1.5f);
 
         VerticalLayoutGroup vlg = legendPanel.AddComponent<VerticalLayoutGroup>();
         vlg.padding = new RectOffset(14, 14, 16, 16);
@@ -593,17 +597,23 @@ public class MazeMinimap : MonoBehaviour
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
 
-        // Naglowek legendy
-        CreateLegendHeader(legendPanel.transform, "LEGENDA MAPY");
+        // English Demon's Souls-styled map legend
+        CreateLegendHeader(legendPanel.transform, "MAP LEGEND");
 
-        // Wpisy kolorow
+        GameObject divObj = new GameObject("Divider", typeof(RectTransform), typeof(Image));
+        divObj.transform.SetParent(legendPanel.transform, false);
+        divObj.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 1.5f);
+        Image divImg = divObj.GetComponent<Image>();
+        divImg.color = new Color(0.60f, 0.49f, 0.29f, 0.75f);
+        divImg.raycastTarget = false;
+
         CreateLegendRow(legendPanel.transform, colorKey1, "Start (Key Room 1)");
-        CreateLegendRow(legendPanel.transform, colorKey2, "Cel (Key Room 2)");
-        CreateLegendRow(legendPanel.transform, colorEndRoom, "Wyjscie (End Room)");
+        CreateLegendRow(legendPanel.transform, colorKey2, "Goal (Key Room 2)");
+        CreateLegendRow(legendPanel.transform, colorEndRoom, "Exit (End Room)");
         CreateLegendRow(legendPanel.transform, colorSafe, "Safe Room");
-        CreateLegendRow(legendPanel.transform, colorPuzzle, "Pokoj z zagadka");
-        CreateLegendRow(legendPanel.transform, colorDeadEnd, "Slepy zaulek");
-        CreateLegendRow(legendPanel.transform, colorNormal, "Zwykly pokoj");
+        CreateLegendRow(legendPanel.transform, colorPuzzle, "Puzzle Room");
+        CreateLegendRow(legendPanel.transform, colorDeadEnd, "Dead End");
+        CreateLegendRow(legendPanel.transform, colorNormal, "Chamber");
 
         legendPanel.SetActive(false);
     }
@@ -617,9 +627,10 @@ public class MazeMinimap : MonoBehaviour
 
         TextMeshProUGUI tmp = headerObj.AddComponent<TextMeshProUGUI>();
         tmp.text = title;
-        tmp.fontSize = 16f;
+        tmp.fontSize = 15f;
         tmp.fontStyle = FontStyles.Bold;
-        tmp.color = Color.white;
+        tmp.color = new Color(0.86f, 0.78f, 0.56f, 1f);
+        tmp.characterSpacing = 3f;
         tmp.alignment = TextAlignmentOptions.Left;
         tmp.raycastTarget = false;
     }
@@ -653,8 +664,8 @@ public class MazeMinimap : MonoBehaviour
         textRt.sizeDelta = new Vector2(155f, 22f);
         TextMeshProUGUI tmp = textObj.AddComponent<TextMeshProUGUI>();
         tmp.text = label;
-        tmp.fontSize = 14f;
-        tmp.color = new Color(0.92f, 0.92f, 0.92f, 1f);
+        tmp.fontSize = 13.5f;
+        tmp.color = new Color(0.89f, 0.86f, 0.78f, 1f);
         tmp.alignment = TextAlignmentOptions.MidlineLeft;
         tmp.raycastTarget = false;
     }
